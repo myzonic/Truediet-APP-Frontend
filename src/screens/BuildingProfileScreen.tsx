@@ -17,7 +17,7 @@ export default function BuildingProfileScreen({ navigation }: { navigation: AppN
     let timer: ReturnType<typeof setTimeout> | undefined;
     const listenerId = progress.addListener(({ value }) => setProgressPercent(Math.round(value * 100)));
     animation.start(({ finished }) => {
-      if (finished) timer = setTimeout(() => navigation.replace('AccountSetup'), 350);
+      if (finished) timer = setTimeout(() => navigation.replace('ProfileReady'), 350);
     });
     return () => {
       animation.stop();
