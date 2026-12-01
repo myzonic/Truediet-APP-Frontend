@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Animated, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
@@ -10,15 +10,18 @@ import { radius, spacing } from '../theme/tokens';
 
 export default function BuildingProfileScreen({ navigation }: { navigation: AppNavigation }) {
   const progress = useRef(new Animated.Value(0)).current;
+  const [progressPercent, setProgressPercent] = useState(0);
   const { contentWidth, horizontalPadding } = useLayoutMetrics();
   useEffect(() => {
     const animation = Animated.timing(progress, { toValue: 1, duration: 1800, useNativeDriver: false });
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const listenerId = progress.addListener(({ value }) => setProgressPercent(Math.round(value * 100)));
     animation.start(({ finished }) => {
       if (finished) timer = setTimeout(() => navigation.replace('AccountSetup'), 350);
     });
     return () => {
       animation.stop();
+      progress.removeListener(listenerId);
       if (timer) clearTimeout(timer);
     };
   }, [navigation, progress]);
@@ -32,20 +35,31 @@ export default function BuildingProfileScreen({ navigation }: { navigation: AppN
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Image source={require('../../assets/truediet-logo.png')} style={s.logo} />
+          <Image source={require('../../assets/truediet-logo.png')} style={s.logo} accessibilityLabel="TrueDiet logo" />
           <View style={s.wrap}>
-            <View style={s.icon}>
+            <View style={s.icon} importantForAccessibility="no-hide-descendants" aria-hidden={true}>
               <ClipboardCheck size={34} color={colors.teal} />
             </View>
             <Text style={s.title}>Building your nutrition profile</Text>
             <Text style={s.copy}>We’re organizing your answers to personalize your True Diet experience.</Text>
-            <View style={s.track}>
+            <View
+              style={s.track}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel="Profile building progress"
+              accessibilityValue={{ min: 0, max: 100, now: progressPercent }}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPercent}
+            >
               <Animated.View style={[s.fill, { width }]} />
             </View>
             <View style={s.list}>
               {['Nutrition goals', 'Personal details', 'Food allergies & intolerances', 'Dietary preferences'].map(x => (
                 <View key={x} style={s.row}>
-                  <CheckCircle2 size={19} color={colors.green} />
+                  <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                    <CheckCircle2 size={19} color={colors.green} />
+                  </View>
                   <Text style={s.rowText}>{x}</Text>
                 </View>
               ))}
