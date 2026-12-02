@@ -11,6 +11,9 @@ export interface BaseButtonProps {
   variant?: 'primary' | 'ghost' | 'danger';
   style?: ViewStyle;
   textStyle?: any;
+  /** Stable label for screen readers, including while a spinner replaces the text. */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
 }
 
 export function BaseButton({
@@ -21,6 +24,8 @@ export function BaseButton({
   variant = 'primary',
   style,
   textStyle,
+  accessibilityLabel,
+  accessibilityHint,
 }: BaseButtonProps) {
   const isDisabled = disabled || loading;
 
@@ -48,6 +53,13 @@ export function BaseButton({
       disabled={isDisabled}
       hitSlop={8}
       accessibilityRole="button"
+      {...(accessibilityLabel
+        ? {
+            accessibilityLabel,
+            accessibilityHint,
+            accessibilityState: { disabled: isDisabled, busy: loading },
+          }
+        : {})}
       style={[
         s.button,
         s[variant],

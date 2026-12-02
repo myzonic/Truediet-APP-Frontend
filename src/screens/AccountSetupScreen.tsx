@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
@@ -41,6 +41,13 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     emailVerification: false,
     google: true,
   });
+  // Synchronous guards: React state may not update before a second rapid tap.
+  const submitting = useRef(false);
+  const googleBusy = useRef(false);
+  const resetBusyRef = useRef(false);
+  const verifyBusyRef = useRef(false);
+  // The account/session already exists; only the profile write needs retrying.
+  const profileRetry = useRef(false);
   const { refetchSession } = useAuth();
   const { data } = useOnboarding();
 
@@ -84,6 +91,7 @@ export default function AccountSetupScreen({ navigation, route }: any) {
       (data.allergies?.length ?? 0) > 0 ||
       (data.dietaryPreferences?.length ?? 0) > 0;
     if (!hasAssessment) {
+      profileRetry.current = false;
       const root = navigation.getParent?.('Root') || navigation.getParent?.();
       if (root?.replace) {
         root.replace('Main');
@@ -94,30 +102,63 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     }
     try {
       await saveProfile(data);
+      profileRetry.current = false;
+      setErrorMessage('');
+      navigation.navigate('NutritionProfile');
+      return true;
     } catch (e: any) {
-      setErrorMessage(
-        e?.message ||
-          'Your account was created, but your nutrition profile could not be saved. Please sign in and save it again.'
-      );
+      const retryLabel = isSignUp ? 'Continue to My Profile' : 'Sign In & Continue';
+      if (e?.status === 401 || e?.status === 403) {
+        profileRetry.current = false;
+        setMode('signin');
+        setErrorMessage('Your session expired — sign in again to save your nutrition profile.');
+      } else {
+        profileRetry.current = true;
+        setErrorMessage(
+          e?.message
+            ? `${e.message} Tap "${retryLabel}" to retry.`
+            : `Your account was created, but your nutrition profile could not be saved. Tap "${retryLabel}" to retry.`
+        );
+      }
       return false;
     }
-    navigation.navigate('NutritionProfile');
-    return true;
+  };
+
+  /** Reuse the existing session instead of creating another account. */
+  const retryProfileSave = async () => {
+    if (submitting.current || pendingVerify) return;
+    submitting.current = true;
+    setLoading(true);
+    setErrorMessage('');
+    try {
+      await finishAccount();
+    } catch (err: any) {
+      setErrorMessage(friendlyAuthError(err?.message));
+    } finally {
+      submitting.current = false;
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async () => {
-    if (loading || pendingVerify) return;
+    if (submitting.current || pendingVerify) return;
+    if (profileRetry.current) {
+      await retryProfileSave();
+      return;
+    }
     if (isSignUp && password !== confirmPassword) {
       setErrorMessage('Passwords do not match.');
       return;
     }
     if (!ready) return;
+    submitting.current = true;
     setLoading(true);
     setErrorMessage('');
 
     try {
       if (isSignUp) {
         const res = await signUp(name.trim(), email.trim().toLowerCase(), password);
+        profileRetry.current = true;
         if (serverFlags.emailVerification || res.verificationEmailSent) {
           setPendingVerify(email.trim().toLowerCase());
           return;
@@ -125,11 +166,13 @@ export default function AccountSetupScreen({ navigation, route }: any) {
         await finishAccount();
       } else {
         await signIn(email.trim().toLowerCase(), password);
+        profileRetry.current = true;
         await finishAccount();
       }
     } catch (err: any) {
       setErrorMessage(friendlyAuthError(err?.message));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
@@ -140,7 +183,8 @@ export default function AccountSetupScreen({ navigation, route }: any) {
       setErrorMessage('Enter your email address above first, then tap Forgot password.');
       return;
     }
-    if (resetBusy || resetCooldown) return;
+    if (resetBusy || resetCooldown || resetBusyRef.current) return;
+    resetBusyRef.current = true;
     setResetBusy(true);
     setErrorMessage('');
     setResetMsg('');
@@ -158,12 +202,14 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     } catch (e: any) {
       setErrorMessage(friendlyAuthError(e?.message) || 'Could not reach the server — try again.');
     } finally {
+      resetBusyRef.current = false;
       setResetBusy(false);
     }
   };
 
   const resendVerification = async () => {
-    if (!pendingVerify || verifyBusy || verifyCooldown) return;
+    if (!pendingVerify || verifyBusy || verifyCooldown || verifyBusyRef.current) return;
+    verifyBusyRef.current = true;
     setVerifyBusy(true);
     setVerifyMsg('');
     try {
@@ -180,22 +226,31 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     } catch (e: any) {
       setVerifyMsg(friendlyAuthError(e?.message));
     } finally {
+      verifyBusyRef.current = false;
       setVerifyBusy(false);
     }
   };
 
   const continueAfterVerify = async () => {
+    if (submitting.current) return;
     setPendingVerify(null);
+    submitting.current = true;
     setLoading(true);
+    setErrorMessage('');
     try {
       await finishAccount();
+    } catch (err: any) {
+      setErrorMessage(friendlyAuthError(err?.message));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };
 
   const onGoogleSignIn = async () => {
-    if (loading) return;
+    if (loading || googleBusy.current || submitting.current) return;
+    googleBusy.current = true;
+    profileRetry.current = false;
     setErrorMessage('');
     setLoading(true);
     try {
@@ -209,6 +264,7 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     } catch (e: any) {
       setErrorMessage(friendlyAuthError(e?.message));
     } finally {
+      googleBusy.current = false;
       setLoading(false);
     }
   };
@@ -224,9 +280,15 @@ export default function AccountSetupScreen({ navigation, route }: any) {
           <ScreenHeader eyebrow="TRUE DIET" title={isSignUp ? 'Create Your Account' : 'Welcome Back'} onBack={() => navigation.goBack()} />
 
         {/* Mode switcher */}
-        <View style={s.modeTabs}>
+        <View style={s.modeTabs} accessibilityRole="tablist" accessibilityLabel="Account mode">
           <Pressable
-            onPress={() => { setMode('signup'); setErrorMessage(''); }}
+            onPress={() => {
+              if (!isSignUp) {
+                setMode('signup');
+                profileRetry.current = false;
+              }
+              setErrorMessage('');
+            }}
             style={[s.modeTab, isSignUp && s.modeTabActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: isSignUp }}
@@ -234,7 +296,13 @@ export default function AccountSetupScreen({ navigation, route }: any) {
             <Text style={[s.modeTabText, isSignUp && s.modeTabTextActive]}>Create Account</Text>
           </Pressable>
           <Pressable
-            onPress={() => { setMode('signin'); setErrorMessage(''); }}
+            onPress={() => {
+              if (isSignUp) {
+                setMode('signin');
+                profileRetry.current = false;
+              }
+              setErrorMessage('');
+            }}
             style={[s.modeTab, !isSignUp && s.modeTabActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: !isSignUp }}
@@ -250,20 +318,22 @@ export default function AccountSetupScreen({ navigation, route }: any) {
         </Text>
 
         {errorMessage ? (
-          <View style={s.errorBox}>
+          <View style={s.errorBox} accessible accessibilityRole="alert">
             <Text style={s.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
 
         {resetMsg ? (
-          <View style={s.successBox}>
+          <View style={s.successBox} accessible accessibilityLiveRegion="polite">
             <Text style={s.successText}>{resetMsg}</Text>
           </View>
         ) : null}
 
         {pendingVerify ? (
           <View style={s.verifyBox}>
-            <CheckCircle2 size={34} color={colors.green} />
+            <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+              <CheckCircle2 size={34} color={colors.green} />
+            </View>
             <Text style={s.verifyTitle}>Confirm your email</Text>
             <Text style={s.verifyText}>
               We sent a verification link to{' '}
@@ -274,6 +344,7 @@ export default function AccountSetupScreen({ navigation, route }: any) {
             <BaseButton
               onPress={continueAfterVerify}
               disabled={loading}
+              accessibilityLabel="Continue after email verification"
               style={s.verifyPrimaryButton}
             >
               {loading ? (
@@ -286,6 +357,14 @@ export default function AccountSetupScreen({ navigation, route }: any) {
               style={[s.verifySecondaryButton, (verifyBusy || verifyCooldown) && s.verifySecondaryDisabled]}
               disabled={verifyBusy || verifyCooldown}
               onPress={resendVerification}
+              accessibilityRole="button"
+              accessibilityLabel={
+                verifyBusy
+                  ? 'Sending confirmation email'
+                  : verifyCooldown
+                    ? 'Resend available in a minute'
+                    : 'Resend confirmation email'
+              }
             >
               <Text style={s.verifySecondaryText}>
                 {verifyBusy
@@ -303,6 +382,8 @@ export default function AccountSetupScreen({ navigation, route }: any) {
               }}
               hitSlop={10}
               style={s.verifyBackLink}
+              accessibilityRole="button"
+              accessibilityLabel="Back to form"
             >
               <Text style={s.skip}>Back to form</Text>
             </Pressable>
@@ -317,6 +398,9 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                   onChangeText={setName}
                   placeholder="Your name"
                   placeholderTextColor={colors.muted}
+                  accessibilityLabel="Full name"
+                  autoComplete="name"
+                  textContentType="name"
                 />
               </View>
             )}
@@ -330,6 +414,9 @@ export default function AccountSetupScreen({ navigation, route }: any) {
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
+              accessibilityLabel="Email address"
+              autoComplete="email"
+              textContentType="emailAddress"
             />
 
             <Text style={s.label}>Password (minimum 8 characters)</Text>
@@ -341,8 +428,9 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                 placeholderTextColor={colors.muted}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
-                autoComplete="password"
-                textContentType="password"
+                autoComplete={isSignUp ? 'password-new' : 'password'}
+                textContentType={isSignUp ? 'newPassword' : 'password'}
+                accessibilityLabel="Password (minimum 8 characters)"
                 style={s.passwordInput}
               />
               <Pressable
@@ -352,11 +440,13 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                 accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? (
-                  <EyeOff size={19} color={colors.muted} />
-                ) : (
-                  <Eye size={19} color={colors.muted} />
-                )}
+                <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                  {showPassword ? (
+                    <EyeOff size={19} color={colors.muted} />
+                  ) : (
+                    <Eye size={19} color={colors.muted} />
+                  )}
+                </View>
               </Pressable>
             </View>
 
@@ -370,6 +460,9 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                   placeholderTextColor={colors.muted}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  autoComplete="password-new"
+                  textContentType="newPassword"
+                  accessibilityLabel="Confirm password"
                   style={!passwordsMatch ? { ...s.input, borderColor: colors.red } : s.input}
                 />
                 {!passwordsMatch ? (
@@ -381,9 +474,15 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                   onPress={() => setAcceptedTerms((v) => !v)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: acceptedTerms }}
+                  accessibilityLabel="I agree to True Diet’s Terms of Use and Privacy Policy (educational guidance, not medical advice)."
+                  accessibilityHint="Toggles acceptance of the Terms of Use and Privacy Policy."
                 >
                   <View style={[s.checkbox, acceptedTerms && s.checkboxOn]}>
-                    {acceptedTerms ? <Check size={14} color="#fff" /> : null}
+                    {acceptedTerms ? (
+                      <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                        <Check size={14} color="#fff" />
+                      </View>
+                    ) : null}
                   </View>
                   <Text style={s.termsText}>
                     I agree to True Diet’s Terms of Use and Privacy Policy (educational guidance, not medical advice).
@@ -391,7 +490,20 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                 </Pressable>
               </>
             ) : (
-              <Pressable onPress={onForgotPassword} disabled={resetBusy} hitSlop={8} style={s.forgotRow}>
+              <Pressable
+                onPress={onForgotPassword}
+                disabled={resetBusy}
+                hitSlop={8}
+                style={s.forgotRow}
+                accessibilityRole="link"
+                accessibilityLabel={
+                  resetBusy
+                    ? 'Sending password reset link'
+                    : resetCooldown
+                      ? 'Password reset link sent'
+                      : 'Forgot password?'
+                }
+              >
                 <Text style={[s.forgotText, resetCooldown && s.forgotSent]}>
                   {resetBusy
                     ? 'Sending reset…'
@@ -403,7 +515,9 @@ export default function AccountSetupScreen({ navigation, route }: any) {
             )}
 
             <View style={s.trust}>
-              <LockKeyhole size={18} color={colors.deepTeal} />
+              <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                <LockKeyhole size={18} color={colors.deepTeal} />
+              </View>
               <Text style={s.trustText}>
                 Your password is hashed before storage and your sign-in stays on this device.
               </Text>
@@ -417,14 +531,21 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                   'Update your preferences any time',
                 ].map((item) => (
                   <View key={item} style={s.benefit}>
-                    <CheckCircle2 size={18} color={colors.green} />
+                    <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                      <CheckCircle2 size={18} color={colors.green} />
+                    </View>
                     <Text style={s.benefitText}>{item}</Text>
                   </View>
                 ))}
               </View>
             )}
 
-            <BaseButton onPress={handleSubmit} disabled={!ready || loading} style={s.button}>
+            <BaseButton
+              onPress={handleSubmit}
+              disabled={!ready || loading}
+              accessibilityLabel={isSignUp ? 'Continue to My Profile' : 'Sign In & Continue'}
+              style={s.button}
+            >
               {loading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
@@ -444,11 +565,20 @@ export default function AccountSetupScreen({ navigation, route }: any) {
                 <BaseButton
                   onPress={onGoogleSignIn}
                   disabled={loading}
+                  accessibilityLabel={
+                    loading
+                      ? 'Opening Google'
+                      : isSignUp
+                        ? 'Sign up with Google'
+                        : 'Continue with Google'
+                  }
                   variant="ghost"
                   style={s.googleButton}
                 >
                   <View style={s.googleButtonContent}>
-                    <GoogleIcon size={18} />
+                    <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+                      <GoogleIcon size={18} />
+                    </View>
                     <Text style={s.googleButtonText}>
                       {loading ? 'Opening Google…' : isSignUp ? 'Sign up with Google' : 'Continue with Google'}
                     </Text>
@@ -457,7 +587,12 @@ export default function AccountSetupScreen({ navigation, route }: any) {
               </View>
             ) : null}
 
-            <Pressable onPress={() => navigation.navigate('Welcome')} hitSlop={10}>
+            <Pressable
+              onPress={() => navigation.navigate('Welcome')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Back to welcome"
+            >
               <Text style={s.skip}>Back to welcome</Text>
             </Pressable>
           </View>

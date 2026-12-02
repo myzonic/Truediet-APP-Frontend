@@ -42,7 +42,9 @@ export function ScreenHeader({
           accessibilityLabel="Go back"
           style={s.back}
         >
-          <ArrowLeft size={22} color={colors.text} />
+          <View importantForAccessibility="no-hide-descendants" aria-hidden={true}>
+            <ArrowLeft size={22} color={colors.text} />
+          </View>
         </Pressable>
       ) : null}
       <View style={s.headerContent}>
