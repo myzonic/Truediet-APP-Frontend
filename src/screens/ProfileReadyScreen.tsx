@@ -23,7 +23,7 @@ export default function ProfileReadyScreen({ navigation }: { navigation: AppNavi
   const handleContinue = () => {
     if (continuing.current) return;
     continuing.current = true;
-    navigation.replace('AccountSetup');
+    navigation.replace('AccountSetup', { mode: 'signup', source: 'assessment' });
   };
 
   const SummaryRow = ({

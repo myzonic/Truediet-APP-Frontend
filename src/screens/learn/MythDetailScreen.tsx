@@ -62,7 +62,7 @@ export default function MythDetailScreen({ navigation, route }: any) {
     return (
       <SafeAreaView style={s.safe}>
         <View style={s.loading}>
-          <ActivityIndicator color={colors.deepTeal} />
+          <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this nutrition claim" />
         </View>
       </SafeAreaView>
     );
@@ -70,7 +70,13 @@ export default function MythDetailScreen({ navigation, route }: any) {
   return (
     <SafeAreaView style={s.safe}>
       <ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle}>
-        <Pressable style={s.back} onPress={() => navigation.goBack()}>
+        <Pressable
+          style={({ pressed }) => [s.back, pressed && s.pressed]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={8}
+        >
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
         <Text style={s.eyebrow}>NUTRITION CLAIM</Text>
@@ -86,7 +92,14 @@ export default function MythDetailScreen({ navigation, route }: any) {
           <Text style={s.pictureLabel}>LOOK AT THE BIGGER PICTURE</Text>
           <Text style={s.pictureText}>{myth.takeaway}</Text>
         </View>
-        <Pressable style={s.save} onPress={onSave} disabled={saving}>
+        <Pressable
+          style={({ pressed }) => [s.save, pressed && !saving && s.pressed]}
+          onPress={onSave}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel={saving ? 'Saving this claim' : 'Save for Later'}
+          accessibilityState={{ disabled: saving }}
+        >
           {saving ? (
             <ActivityIndicator color="#fff" />
           ) : (
@@ -103,4 +116,4 @@ export default function MythDetailScreen({ navigation, route }: any) {
     </SafeAreaView>
   );
 }
-const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' }, loading: { flex: 1, alignItems: 'center', justifyContent: 'center' }, content: { width: '100%', maxWidth:CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 50, backgroundColor: colors.background }, back: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: 27 }, eyebrow: { fontFamily: 'Roboto', color: colors.orange, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 }, claim: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 40, fontWeight: '700', color: colors.text, marginTop: 9 }, context: { backgroundColor: colors.softOrange, borderRadius: 20, padding: 20, marginTop: 25 }, contextLabel: { fontFamily: 'Roboto', color: colors.orange, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 }, contextText: { fontFamily: 'Roboto', color: colors.text, fontSize: 15, lineHeight: 23, marginTop: 8 }, section: { marginTop: 30 }, sectionTitle: { fontFamily: 'Roboto', fontSize: 21, fontWeight: '700', color: colors.text, marginBottom: 9 }, sectionText: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 25, color: colors.textSecondary }, picture: { backgroundColor: colors.softGreen, borderRadius: 20, padding: 21, marginTop: 30 }, pictureLabel: { fontFamily: 'Roboto', color: colors.green, fontSize: 10, letterSpacing: 1.2, fontWeight: '700' }, pictureText: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 27, color: colors.text, fontWeight: '700', marginTop: 8 }, save: { minHeight: 56, paddingVertical: 14, borderRadius: 17, backgroundColor: colors.deepTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 30 }, saveText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff', marginLeft: 8 }, disclaimer: { fontFamily: 'Roboto', fontSize: 10, lineHeight: 16, color: colors.muted, marginTop: 18 } });
+const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' }, loading: { flex: 1, alignItems: 'center', justifyContent: 'center' }, content: { width: '100%', maxWidth:CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 50, backgroundColor: colors.background }, back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: 27 }, eyebrow: { fontFamily: 'Roboto', color: colors.orangeInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 }, claim: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 40, fontWeight: '700', color: colors.text, marginTop: 9 }, context: { backgroundColor: colors.softOrange, borderRadius: 20, padding: 20, marginTop: 25 }, contextLabel: { fontFamily: 'Roboto', color: colors.orangeInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.2 }, contextText: { fontFamily: 'Roboto', color: colors.text, fontSize: 15, lineHeight: 23, marginTop: 8 }, section: { marginTop: 30 }, sectionTitle: { fontFamily: 'Roboto', fontSize: 21, fontWeight: '700', color: colors.text, marginBottom: 9 }, sectionText: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 25, color: colors.textSecondary }, picture: { backgroundColor: colors.softGreen, borderRadius: 20, padding: 21, marginTop: 30 }, pictureLabel: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, letterSpacing: 1.2, fontWeight: '700' }, pictureText: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 27, color: colors.text, fontWeight: '700', marginTop: 8 }, save: { minHeight: 56, paddingVertical: 14, borderRadius: 17, backgroundColor: colors.deepTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 30 }, saveText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff', marginLeft: 8 }, disclaimer: { fontFamily: 'Roboto', fontSize: 10, lineHeight: 16, color: colors.textSecondary, marginTop: 18 }, pressed: { opacity: 0.82 } });

@@ -33,7 +33,7 @@ export default function MainTabNavigator() {
         headerShown: false,
         tabBarShowLabel: true,
         tabBarActiveTintColor: colors.deepTeal,
-        tabBarInactiveTintColor: colors.muted,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           height: 64 + insets.bottom,
           paddingTop: 6,

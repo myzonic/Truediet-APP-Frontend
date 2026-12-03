@@ -61,7 +61,13 @@ export function ScreenHeader({
         {subtitle ? <Text style={s.subtitle}>{subtitle}</Text> : null}
       </View>
       {actionText && onAction ? (
-        <Pressable onPress={onAction} hitSlop={8} style={s.action}>
+        <Pressable
+          onPress={onAction}
+          hitSlop={8}
+          style={({ pressed }) => [s.action, pressed && s.actionPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={actionText}
+        >
           <Text style={s.actionText}>{actionText}</Text>
         </Pressable>
       ) : null}
@@ -105,7 +111,7 @@ const s = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700' as const,
     letterSpacing: 1.4,
-    color: colors.green,
+    color: colors.greenInk,
     marginBottom: 4,
   },
   title: {
@@ -131,7 +137,11 @@ const s = StyleSheet.create({
     marginTop: 2,
     flexShrink: 0,
     maxWidth: '42%',
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
   },
+  actionPressed: { opacity: 0.78 },
   actionText: {
     fontFamily: 'Roboto',
     fontSize: 13,

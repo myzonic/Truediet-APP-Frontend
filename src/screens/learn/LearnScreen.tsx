@@ -1,99 +1,76 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   BookOpen,
-  Brain,
-  Calculator,
   Calendar,
   ChevronRight,
-  Droplet,
   Headphones,
   Heart,
-  Leaf,
-  Mic,
   Play,
   Search,
-  ShieldCheck,
-  Utensils,
-  Zap,
 } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
-import { loadTopics, loadLibrary, LibraryItem } from '../../lib/contentLibrary';
+import { loadTopics } from '../../lib/contentLibrary';
 
-interface LibraryCategory {
-  key: string;
+interface TopicSummary {
   title: string;
-  description: string;
-  icon: any;
+  subtitle: string;
 }
 
-const CATEGORIES: LibraryCategory[] = [
-  { key: 'nutrition-fundamentals', title: 'Nutrition Fundamentals', description: 'Build a strong foundation', icon: BookOpen },
-  { key: 'macronutrients', title: 'Macronutrients', description: 'Protein, carbs, and fats', icon: Utensils },
-  { key: 'vitamins-minerals', title: 'Vitamins & Minerals', description: 'Essential micronutrients', icon: Brain },
-  { key: 'healthy-eating', title: 'Healthy Eating', description: 'Everyday nutrition guidance', icon: Leaf },
-  { key: 'weight-management', title: 'Weight Management', description: 'Sustainable approaches', icon: Calculator },
-  { key: 'digestive-health', title: 'Digestive Health', description: 'Gut health and nutrition', icon: ShieldCheck },
-  { key: 'heart-health', title: 'Heart Health', description: 'Cardiovascular nutrition', icon: Heart },
-  { key: 'blood-sugar-diabetes', title: 'Blood Sugar & Diabetes', description: 'Glucose management education', icon: Droplet },
-  { key: 'food-allergies', title: 'Food Allergies & Intolerances', description: 'Managing food reactions', icon: ShieldCheck },
-  { key: 'sports-nutrition', title: 'Sports Nutrition', description: 'Fuel for active lifestyles', icon: Zap },
-  { key: 'mindful-eating', title: 'Mindful Eating', description: 'Build a healthy relationship with food', icon: Brain },
-  { key: 'meal-planning', title: 'Meal Planning', description: 'Plan and prepare with confidence', icon: Calendar },
-  { key: 'food-science-myths', title: 'Food Science & Myths', description: 'Evidence over trends', icon: BookOpen },
-];
-
 export default function LearnScreen({ navigation }: any) {
-  const [topics, setTopics] = useState<{ title: string; subtitle: string }[]>([]);
-  const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<LibraryCategory | null>(CATEGORIES[0]);
+  const [topics, setTopics] = useState<TopicSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const opening = useRef(false);
   const { gutter, columnsFor, gridItemWidth } = useLayoutMetrics();
   const mediaColumns = columnsFor(3, 104);
-  const categoryColumns = columnsFor(2, 132);
 
   const open = (route: string, params?: any) => {
-    navigation.navigate(route, params);
+    // A rapid double tap must not push the same destination twice. The guard is
+    // released when the Learn tab regains focus.
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      navigation.navigate(route, params);
+    } catch {
+      opening.current = false;
+    }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      opening.current = false;
+    }, [])
+  );
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      try {
-        const [loadedTopics, loadedLibrary] = await Promise.all([
-          loadTopics(),
-          loadLibrary('resource'),
-        ]);
-        if (active) {
-          setTopics(loadedTopics.map((t) => ({ title: t.title, subtitle: t.subtitle })));
-          setLibraryItems(loadedLibrary);
-        }
-      } catch {
-        if (active) setLibraryItems([]);
-      } finally {
+    setLoading(true);
+    setLoadError('');
+    loadTopics()
+      .then((loadedTopics) => {
+        if (!active) return;
+        setTopics(loadedTopics.map((topic) => ({ title: topic.title, subtitle: topic.subtitle })));
+      })
+      .catch(() => {
+        if (!active) return;
+        setTopics([]);
+        setLoadError('We could not load education topics. Please try again.');
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    };
-    load();
+      });
     return () => {
       active = false;
     };
-  }, []);
-
-  const filteredItems = selectedCategory
-    ? libraryItems.filter(
-        (item) =>
-          !item.category ||
-          item.category.toLowerCase() === selectedCategory.key ||
-          item.category.toLowerCase() === selectedCategory.title.toLowerCase()
-      )
-    : libraryItems;
+  }, [reloadKey]);
 
   return (
     <SafeAreaView style={s.safe}>
@@ -103,13 +80,25 @@ export default function LearnScreen({ navigation }: any) {
           Clear, practical nutrition education built around evidence — not trends or food rules.
         </Text>
 
-        <Pressable style={s.searchBar} onPress={() => open('SearchScreen')}>
+        <Pressable
+          style={({ pressed }) => [s.searchBar, pressed && s.pressed]}
+          onPress={() => open('SearchScreen')}
+          accessibilityRole="button"
+          accessibilityLabel="Search nutrition topics"
+          accessibilityHint="Opens the education search screen"
+        >
           <Search size={19} color={colors.muted} />
           <Text style={s.searchText}>Search nutrition topics</Text>
         </Pressable>
 
         {/* Resources Hub Entry Point (preserves ResourceHub route without a 6th bottom tab) */}
-        <Pressable style={s.resourcesHub} onPress={() => open('Resources')}>
+        <Pressable
+          style={({ pressed }) => [s.resourcesHub, pressed && s.pressed]}
+          onPress={() => open('Resources')}
+          accessibilityRole="button"
+          accessibilityLabel="Resources Hub. Meal plans, grocery lists, worksheets, checklists, templates and nutrition reference."
+          accessibilityHint="Opens the resources hub"
+        >
           <View style={s.resourcesHubIcon}>
             <BookOpen size={22} color={colors.deepTeal} />
           </View>
@@ -124,51 +113,120 @@ export default function LearnScreen({ navigation }: any) {
 
         {/* Media & Live Learning Shortcuts */}
         <View style={[s.mediaGrid, { gap: gutter }]}>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('Blog')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('Blog')}
+            accessibilityRole="button"
+            accessibilityLabel="Articles"
+            accessibilityHint="Opens education articles"
+          >
             <BookOpen size={19} color={colors.deepTeal} />
             <Text style={s.mediaTileTitle}>Articles</Text>
           </Pressable>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('Webinars')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('Webinars')}
+            accessibilityRole="button"
+            accessibilityLabel="Webinars"
+            accessibilityHint="Opens live and recorded webinars"
+          >
             <Play size={19} color={colors.green} />
             <Text style={s.mediaTileTitle}>Webinars</Text>
           </Pressable>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('RecordedClasses')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('RecordedClasses')}
+            accessibilityRole="button"
+            accessibilityLabel="Classes"
+            accessibilityHint="Opens recorded classes"
+          >
             <Play size={19} color={colors.orange} />
             <Text style={s.mediaTileTitle}>Classes</Text>
           </Pressable>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('Podcast')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('Podcast')}
+            accessibilityRole="button"
+            accessibilityLabel="Podcast"
+            accessibilityHint="Opens podcast episodes"
+          >
             <Headphones size={19} color={colors.deepTeal} />
             <Text style={s.mediaTileTitle}>Podcast</Text>
           </Pressable>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('SavedContent')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('SavedContent')}
+            accessibilityRole="button"
+            accessibilityLabel="Saved"
+            accessibilityHint="Opens your saved education content"
+          >
             <Heart size={19} color={colors.green} />
             <Text style={s.mediaTileTitle}>Saved</Text>
           </Pressable>
-          <Pressable style={[s.mediaTile, { width: gridItemWidth(mediaColumns) }]} onPress={() => open('MyResources')}>
+          <Pressable
+            style={({ pressed }) => [s.mediaTile, { width: gridItemWidth(mediaColumns) }, pressed && s.pressed]}
+            onPress={() => open('MyResources')}
+            accessibilityRole="button"
+            accessibilityLabel="History"
+            accessibilityHint="Opens your learning history"
+          >
             <Calendar size={19} color={colors.deepTeal} />
             <Text style={s.mediaTileTitle}>History</Text>
           </Pressable>
         </View>
 
-        <Text style={s.sectionLabel}>Explore Topics</Text>
-        {topics.map((topic) => (
-          <Pressable
-            key={topic.title}
-            style={s.categoryRow}
-            onPress={() => open('Topic', { category: topic.title, title: topic.title })}
-          >
-            <View style={s.categoryIcon}>
-              <BookOpen size={21} color={colors.deepTeal} />
-            </View>
-            <View style={s.categoryText}>
-              <Text style={s.categoryTitle}>{topic.title}</Text>
-              <Text style={s.categorySub}>{topic.subtitle}</Text>
-            </View>
-            <ChevronRight size={19} color={colors.muted} />
-          </Pressable>
-        ))}
+        <Text style={s.sectionLabel} accessibilityRole="header">
+          Explore Topics
+        </Text>
+        {loading ? (
+          <View style={s.topicsState}>
+            <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading education topics" />
+            <Text style={s.topicsStateText}>Loading topics…</Text>
+          </View>
+        ) : loadError || topics.length === 0 ? (
+          <View style={s.topicsState}>
+            <Text style={s.topicsStateText} accessibilityRole="alert">
+              {loadError || 'Education topics are unavailable right now. Please try again.'}
+            </Text>
+            <Pressable
+              onPress={() => setReloadKey((key) => key + 1)}
+              hitSlop={8}
+              style={({ pressed }) => [s.topicsRetry, pressed && s.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Try again to load education topics"
+            >
+              <Text style={s.topicsRetryText}>Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          topics.map((topic) => (
+            <Pressable
+              key={topic.title}
+              style={({ pressed }) => [s.categoryRow, pressed && s.pressed]}
+              onPress={() => open('Topic', { category: topic.title, title: topic.title })}
+              accessibilityRole="button"
+              accessibilityLabel={`${topic.title}. ${topic.subtitle}`}
+              accessibilityHint="Opens the articles in this topic"
+            >
+              <View style={s.categoryIcon}>
+                <BookOpen size={21} color={colors.deepTeal} />
+              </View>
+              <View style={s.categoryText}>
+                <Text style={s.categoryTitle}>{topic.title}</Text>
+                <Text style={s.categorySub}>{topic.subtitle}</Text>
+              </View>
+              <ChevronRight size={19} color={colors.muted} />
+            </Pressable>
+          ))
+        )}
 
-        <Pressable style={s.banner} onPress={() => open('Myths')}>
+        <Pressable
+          style={({ pressed }) => [s.banner, pressed && s.pressed]}
+          onPress={() => open('Myths')}
+          accessibilityRole="button"
+          accessibilityLabel="Nutrition myths and facts. Heard a nutrition claim you're not sure about?"
+          accessibilityHint="Opens the evidence-based nutrition myths section"
+        >
           <Text style={s.bannerEyebrow}>NUTRITION TRUTH · MYTHS & FACTS</Text>
           <Text style={s.bannerTitle}>Heard a nutrition claim you're not sure about?</Text>
           <Text style={s.bannerCopy}>
@@ -176,84 +234,6 @@ export default function LearnScreen({ navigation }: any) {
           </Text>
           <Text style={s.bannerAction}>Explore nutrition myths →</Text>
         </Pressable>
-
-        <Text style={s.sectionLabel}>Education Library</Text>
-        <Text style={s.libraryIntro}>
-          Browse our structured nutrition curriculum by focus area.
-        </Text>
-
-        {loading ? (
-          <ActivityIndicator size="large" color={colors.deepTeal} style={{ marginTop: 18 }} />
-        ) : (
-          <>
-            <View style={[s.categoryGrid, { gap: gutter }]}>
-              {CATEGORIES.map((category, index) => {
-                const Icon = category.icon;
-                const active = selectedCategory?.key === category.key;
-                return (
-                  <Pressable
-                    key={category.key}
-                    style={[
-                      s.categoryCard,
-                      { width: gridItemWidth(categoryColumns) },
-                      index === CATEGORIES.length - 1 && categoryColumns === 2
-                        ? { width: '100%', flexBasis: 'auto', flexGrow: 0 }
-                        : null,
-                      active && s.categoryCardActive,
-                    ]}
-                    onPress={() => setSelectedCategory(category)}
-                  >
-                    <View style={s.categoryCardIcon}>
-                      <Icon size={19} color={colors.deepTeal} />
-                    </View>
-                    <Text style={s.categoryCardTitle}>{category.title}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {selectedCategory ? (
-              <View style={s.resultsSection}>
-                <Text style={s.resultsTitle}>{selectedCategory.title}</Text>
-                <Text style={s.resultsCount}>
-                  {filteredItems.length} {filteredItems.length === 1 ? 'resource' : 'resources'}
-                </Text>
-                {filteredItems.length === 0 ? (
-                  <Pressable
-                    style={s.emptyState}
-                    onPress={() => open('Topic', { category: selectedCategory.title, title: selectedCategory.title })}
-                  >
-                    <Text style={s.emptyTitle}>Explore {selectedCategory.title}</Text>
-                    <Text style={s.emptyText}>
-                      Tap to open articles and guidance on {selectedCategory.title.toLowerCase()}.
-                    </Text>
-                  </Pressable>
-                ) : (
-                  filteredItems.map((item) => (
-                    <Pressable
-                      key={item.id}
-                      style={s.itemCard}
-                      onPress={() => open('ResourceDetail', { slug: item.slug, title: item.title })}
-                    >
-                      <View style={s.itemIcon}>
-                        {item.slug?.includes('podcast') ? (
-                          <Mic size={20} color={colors.green} />
-                        ) : (
-                          <BookOpen size={20} color={colors.deepTeal} />
-                        )}
-                      </View>
-                      <View style={s.itemContent}>
-                        <Text style={s.itemTitle}>{item.title}</Text>
-                        <Text style={s.itemSub}>{item.subtitle}</Text>
-                      </View>
-                      <ChevronRight size={18} color={colors.muted} />
-                    </Pressable>
-                  ))
-                )}
-              </View>
-            ) : null}
-          </>
-        )}
       </ScreenContainer>
     </SafeAreaView>
   );
@@ -261,8 +241,6 @@ export default function LearnScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
   subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
   searchBar: {
     minHeight: dimensions.inputHeight,
@@ -293,7 +271,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  resourcesHubText: { flex: 1, marginHorizontal: 12 },
+  resourcesHubText: { flex: 1, minWidth: 0, marginHorizontal: 12 },
   resourcesHubTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text },
   resourcesHubSub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
   mediaGrid: {
@@ -302,6 +280,7 @@ const s = StyleSheet.create({
     marginTop: spacing.md,
   },
   mediaTile: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
@@ -315,6 +294,29 @@ const s = StyleSheet.create({
   },
   mediaTileTitle: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '700', color: colors.text, flexShrink: 1 },
   sectionLabel: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  topicsState: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: spacing.cardPadding,
+    alignItems: 'center',
+  },
+  topicsStateText: {
+    fontFamily: 'Roboto',
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+  topicsRetry: {
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  topicsRetryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   categoryRow: {
     minHeight: 74,
     flexDirection: 'row',
@@ -334,70 +336,13 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  categoryText: { flex: 1, marginLeft: 12, marginRight: 8 },
-  categoryTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
-  categorySub: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  categoryText: { flex: 1, minWidth: 0, marginLeft: 12, marginRight: 8 },
+  categoryTitle: { fontFamily: 'Roboto', fontSize: 14.5, lineHeight: 20, fontWeight: '700', color: colors.text },
+  categorySub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
   banner: { backgroundColor: colors.softGreen, padding: spacing.cardPadding, borderRadius: radius.lg, marginTop: spacing.md, marginBottom: spacing.sm },
-  bannerEyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  bannerEyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.greenInk },
   bannerTitle: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
   bannerCopy: { fontFamily: 'Roboto', fontSize: 13.5, lineHeight: 20, color: colors.textSecondary, marginTop: spacing.sm },
   bannerAction: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: spacing.sm },
-  libraryIntro: { fontFamily: 'Roboto', fontSize: 13.5, lineHeight: 20, color: colors.textSecondary, marginTop: spacing.sm },
-  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
-  categoryCard: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  categoryCardActive: { borderColor: colors.deepTeal, backgroundColor: colors.softBlue },
-  categoryCardIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.md,
-    backgroundColor: colors.softGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryCardTitle: { flex: 1, fontFamily: 'Roboto', fontSize: 12.5, fontWeight: '700', color: colors.text },
-  resultsSection: { marginTop: spacing.xl },
-  resultsTitle: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text },
-  resultsCount: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: spacing.sm, marginBottom: spacing.md },
-  itemCard: {
-    minHeight: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.cardPadding,
-    marginBottom: spacing.sm,
-  },
-  itemIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
-    backgroundColor: colors.softGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemContent: { flex: 1, marginLeft: 12, marginRight: 8 },
-  itemTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
-  itemSub: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
-  emptyState: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: spacing.cardPadding,
-    alignItems: 'center',
-  },
-  emptyTitle: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: colors.deepTeal },
-  emptyText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: spacing.sm, textAlign: 'center' },
+  pressed: { opacity: 0.82 },
 });

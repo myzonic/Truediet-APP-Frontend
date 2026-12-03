@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import {
   Activity,
   Bell,
@@ -25,7 +24,6 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { BaseCard } from '../../components/BaseCard';
 import { useAuth } from '../../context/AuthContext';
-import { useOnboarding } from '../../context/OnboardingContext';
 import { findArticle } from '../../lib/learnContent';
 import { loadProfile } from '../../lib/profile';
 import { loadTopics, loadRecipes } from '../../lib/contentLibrary';
@@ -40,9 +38,17 @@ interface Insight {
   articleId: string;
 }
 
+const PROFILE_OWNERSHIP_ERROR = 'We could not confirm this profile belongs to your account. Please try again.';
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
+    : [];
+}
+
 export default function HomeScreen({ navigation }: any) {
   const { user } = useAuth();
-  const { data, updateData } = useOnboarding();
+  const userId = user?.id ?? '';
   const { innerWidth, columnsFor, gridItemWidth, gutter } = useLayoutMetrics();
   const summaryCols = columnsFor(3, 96);
   const summaryWidth = gridItemWidth(summaryCols);
@@ -50,54 +56,112 @@ export default function HomeScreen({ navigation }: any) {
   const baseGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const firstName = user?.name ? user.name.trim().split(/\s+/)[0] : '';
   const greeting = firstName ? `${baseGreeting}, ${firstName}` : baseGreeting;
-  const open = (route: string, params?: any) => navigation.navigate(route, params);
+  const opening = useRef(false);
+  const profileInFlight = useRef<string | null>(null);
+  const profileSequence = useRef(0);
+  const open = (route: string, params?: any) => {
+    // A rapid double tap must not push the same destination twice. The guard is
+    // released when Home regains focus (see useFocusEffect below).
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      navigation.navigate(route, params);
+    } catch {
+      opening.current = false;
+    }
+  };
 
-  const [goal, setGoal] = useState<string>(data.goal || '');
-  const [prefs, setPrefs] = useState<string[]>(data.dietaryPreferences || []);
-  const [allergies, setAllergies] = useState<string[]>(data.allergies || []);
-  const [focusLoading, setFocusLoading] = useState(false);
+  const [goal, setGoal] = useState('');
+  const [prefs, setPrefs] = useState<string[]>([]);
+  const [allergies, setAllergies] = useState<string[]>([]);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
   const [insight, setInsight] = useState<Insight | null>(null);
   const [insightLoading, setInsightLoading] = useState(true);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [recentMeals, setRecentMeals] = useState<MealLog[]>([]);
   const [recommendedRecipes, setRecommendedRecipes] = useState<Recipe[]>(defaultRecipes.slice(0, 3));
 
+  const reloadProfile = useCallback(async () => {
+    // No authenticated member means no profile request and no displayed member data.
+    if (!userId) {
+      profileSequence.current += 1;
+      profileInFlight.current = null;
+      setGoal('');
+      setPrefs([]);
+      setAllergies([]);
+      setProfileError('');
+      setProfileLoading(false);
+      return;
+    }
+    // Prevent focus events and repeated retry taps from issuing duplicate reads.
+    if (profileInFlight.current === userId) return;
+
+    const sequence = ++profileSequence.current;
+    profileInFlight.current = userId;
+    setProfileLoading(true);
+    setProfileError('');
+    setGoal('');
+    setPrefs([]);
+    setAllergies([]);
+
+    try {
+      const res = await loadProfile();
+      if (sequence !== profileSequence.current) return;
+      const p = res?.profile ?? null;
+      if (!res?.user?.id || res.user.id !== userId) throw new Error(PROFILE_OWNERSHIP_ERROR);
+      if (p && p.userId !== userId) throw new Error(PROFILE_OWNERSHIP_ERROR);
+      // Home displays server-confirmed data only. Never restore stale onboarding context.
+      setGoal(typeof p?.goal === 'string' ? p.goal : '');
+      setPrefs(strings(p?.dietaryPreferences));
+      setAllergies(strings(p?.allergies));
+    } catch (error: any) {
+      if (sequence !== profileSequence.current) return;
+      setGoal('');
+      setPrefs([]);
+      setAllergies([]);
+      setProfileError(
+        error?.status === 401 || error?.status === 403
+          ? 'Your session expired. Please sign in again.'
+          : error?.message === PROFILE_OWNERSHIP_ERROR
+            ? PROFILE_OWNERSHIP_ERROR
+            : 'We could not load your nutrition profile. Please try again.'
+      );
+    } finally {
+      if (sequence === profileSequence.current) {
+        profileInFlight.current = null;
+        setProfileLoading(false);
+      }
+    }
+  }, [userId]);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setFocusLoading(true);
-      loadProfile()
-        .then((res) => {
-          if (!active) return;
-          const p = res?.profile;
-          if (p) {
-            if (p.goal) {
-              setGoal(p.goal);
-              if (!data.goal) updateData({ goal: p.goal });
-            }
-            if (Array.isArray(p.dietaryPreferences)) setPrefs(p.dietaryPreferences);
-            if (Array.isArray(p.allergies)) setAllergies(p.allergies);
-          } else if (!data.goal) {
-            setGoal('Understand nutrition better');
-          }
-        })
-        .catch(() => {
-          if (active && !data.goal) setGoal('Understand nutrition better');
-        })
-        .finally(() => {
-          if (active) setFocusLoading(false);
-        });
+      opening.current = false;
+      void reloadProfile();
 
-      Promise.all([loadProgress().catch(() => null), loadMeals().catch(() => [])]).then(([p, m]) => {
-        if (!active) return;
-        setProgress(p);
-        setRecentMeals(m.slice(0, 3));
-      });
+      if (userId) {
+        Promise.all([loadProgress(), loadMeals()])
+          .then(([p, m]) => {
+            if (!active) return;
+            setProgress(p);
+            setRecentMeals(m.filter((meal) => meal.userId === userId).slice(0, 3));
+          })
+          .catch(() => {
+            if (!active) return;
+            setProgress(null);
+            setRecentMeals([]);
+          });
+      } else {
+        setProgress(null);
+        setRecentMeals([]);
+      }
 
       return () => {
         active = false;
       };
-    }, [])
+    }, [reloadProfile, userId])
   );
 
   useEffect(() => {
@@ -157,14 +221,19 @@ export default function HomeScreen({ navigation }: any) {
     onPress: () => void;
     width: number;
   }) => (
-    <Pressable style={[s.tool, { width }]} onPress={onPress}>
+    <Pressable
+      style={({ pressed }) => [s.tool, { width }, pressed && s.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${subtitle}`}
+    >
       <View style={s.toolIcon}>
         <Icon size={21} color={colors.deepTeal} />
       </View>
-      <Text style={s.toolTitle} numberOfLines={2}>
+      <Text style={s.toolTitle}>
         {title}
       </Text>
-      <Text style={s.toolSub} numberOfLines={2}>
+      <Text style={s.toolSub}>
         {subtitle}
       </Text>
     </Pressable>
@@ -173,17 +242,52 @@ export default function HomeScreen({ navigation }: any) {
   return (
     <SafeAreaView style={s.safe}>
       <ScreenContainer keyboardShouldPersistTaps="handled">
-        <ScreenHeader
-          eyebrow="TRUE DIET"
-          title={greeting}
-          subtitle="Your personalized nutrition hub."
-        />
+        <View style={s.headerRow}>
+          <Image
+            source={require('../../../assets/truediet-logo.png')}
+            style={s.logo}
+            resizeMode="contain"
+            accessibilityLabel="True Diet"
+          />
+          <View style={s.headerCopy}>
+            <ScreenHeader
+              eyebrow="TRUE DIET"
+              title={greeting}
+              subtitle="Your personalized nutrition hub."
+            />
+          </View>
+          <Pressable
+            onPress={() => open('Notifications')}
+            hitSlop={8}
+            style={({ pressed }) => [s.notificationButton, pressed && s.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            accessibilityHint="Opens your notifications"
+          >
+            <Bell size={22} color={colors.text} />
+          </Pressable>
+        </View>
 
         {/* Personalized Nutrition Overview & Goal */}
         <BaseCard variant="green" style={s.focusCard}>
           <Text style={s.eyebrow}>YOUR NUTRITION FOCUS</Text>
-          {focusLoading && !goal ? (
-            <ActivityIndicator color={colors.deepTeal} style={{ marginTop: 6 }} />
+          {profileLoading ? (
+            <ActivityIndicator color={colors.deepTeal} style={{ marginTop: 6 }} accessibilityLabel="Loading your nutrition profile" />
+          ) : profileError ? (
+            <View accessible accessibilityRole="alert">
+              <Text style={s.profileErrorText}>{profileError}</Text>
+              <Pressable
+                onPress={() => void reloadProfile()}
+                disabled={profileLoading}
+                hitSlop={8}
+                style={({ pressed }) => [s.profileRetry, pressed && s.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Try again to load your nutrition profile"
+                accessibilityState={{ disabled: profileLoading }}
+              >
+                <Text style={s.profileRetryText}>Try again</Text>
+              </Pressable>
+            </View>
           ) : (
             <Text style={s.focusTitle}>{goal || 'Understand nutrition better'}</Text>
           )}
@@ -202,8 +306,10 @@ export default function HomeScreen({ navigation }: any) {
           ) : null}
           <Pressable
             onPress={() => open('NutritionProfileSettings')}
-            style={s.inlineLink}
+            style={({ pressed }) => [s.inlineLink, pressed && s.pressed]}
             accessibilityRole="button"
+            accessibilityLabel="Edit goal and preferences"
+            accessibilityHint="Opens nutrition profile settings"
           >
             <Text style={s.inlineText}>Edit goal &amp; preferences</Text>
             <ChevronRight size={17} color={colors.deepTeal} />
@@ -215,18 +321,33 @@ export default function HomeScreen({ navigation }: any) {
           size="section"
           title="Daily Summary"
           actionText="Open Track"
-          onAction={() => navigation.navigate('Track')}
+          onAction={() => open('Track')}
         />
         <View style={[s.summaryRow, { flexWrap: 'wrap', gap: gutter }]}>
-          <Pressable style={[s.summaryCard,{ width: summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }]} onPress={() => open('MealLog')}>
+          <Pressable
+            style={({ pressed }) => [s.summaryCard, { width: summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }, pressed && s.pressed]}
+            onPress={() => open('MealLog')}
+            accessibilityRole="button"
+            accessibilityLabel={`Meals today, ${progress?.today.meals ?? recentMeals.length}`}
+          >
             <Text style={s.summaryValue}>{progress?.today.meals ?? recentMeals.length}</Text>
             <Text style={s.summaryLabel}>Meals today</Text>
           </Pressable>
-          <Pressable style={[s.summaryCard,{ width: summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }]} onPress={() => open('HungerFullness')}>
+          <Pressable
+            style={({ pressed }) => [s.summaryCard, { width: summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }, pressed && s.pressed]}
+            onPress={() => open('HungerFullness')}
+            accessibilityRole="button"
+            accessibilityLabel={`Check-ins today, ${progress?.today.checkins ?? 0}`}
+          >
             <Text style={s.summaryValue}>{progress?.today.checkins ?? 0}</Text>
             <Text style={s.summaryLabel}>Check-ins today</Text>
           </Pressable>
-          <Pressable style={[s.summaryCard,{ width: summaryCols === 2 ? innerWidth : summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }]} onPress={() => open('ProgressPatterns')}>
+          <Pressable
+            style={({ pressed }) => [s.summaryCard, { width: summaryCols === 2 ? innerWidth : summaryWidth, flex: 0, flexBasis: 'auto', flexGrow: 0 }, pressed && s.pressed]}
+            onPress={() => open('ProgressPatterns')}
+            accessibilityRole="button"
+            accessibilityLabel={`Meals this week, ${progress?.week.meals ?? 0}`}
+          >
             <Text style={s.summaryValue}>{progress?.week.meals ?? 0}</Text>
             <Text style={s.summaryLabel}>Meals this week</Text>
           </Pressable>
@@ -238,7 +359,7 @@ export default function HomeScreen({ navigation }: any) {
             {recentMeals.map((m) => (
               <View key={m.id} style={s.recentItem}>
                 <Utensils size={15} color={colors.green} />
-                <Text style={s.recentText} numberOfLines={1}>
+                <Text style={s.recentText}>
                   <Text style={{ fontWeight: '700', textTransform: 'capitalize' }}>{m.mealType}: </Text>
                   {m.description}
                 </Text>
@@ -252,7 +373,7 @@ export default function HomeScreen({ navigation }: any) {
           size="section"
           title="Today's Insight"
           actionText="See all"
-          onAction={() => navigation.navigate('Learn')}
+          onAction={() => open('Learn')}
         />
         {insightLoading && !insight ? (
           <View style={[s.insight, s.insightLoading]}>
@@ -260,8 +381,16 @@ export default function HomeScreen({ navigation }: any) {
           </View>
         ) : (
           <Pressable
-            style={s.insight}
-            onPress={() => open('Article', { articleId: insight?.articleId, title: insight?.title })}
+            style={({ pressed }) => [s.insight, pressed && s.pressed]}
+            onPress={() =>
+              open('Article', {
+                articleId: insight?.articleId,
+                title: insight?.title,
+                category: insight?.topicTitle,
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Read ${insight?.title || 'Building a balanced plate'}`}
           >
             <View style={s.articleIcon}>
               <BookOpen size={22} color={colors.green} />
@@ -283,7 +412,7 @@ export default function HomeScreen({ navigation }: any) {
           size="section"
           title="Quick Tools & Guidance"
           actionText="All tools"
-          onAction={() => navigation.navigate('Tools')}
+          onAction={() => open('Tools')}
         />
         <View style={[s.grid, { gap: gutter }]}>
           <Tool width={gridItemWidth(2)} icon={Mic} title="Voice Food Log" subtitle="Speak your meal" onPress={() => open('VoiceFoodLog')} />
@@ -308,8 +437,10 @@ export default function HomeScreen({ navigation }: any) {
           {recommendedRecipes.map((r) => (
             <Pressable
               key={r.id}
-              style={s.recipeRow}
+              style={({ pressed }) => [s.recipeRow, pressed && s.pressed]}
               onPress={() => open('RecipeDetail', { recipeId: r.id, title: r.title })}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.title}. ${r.time}. ${r.category}`}
             >
               <View style={s.recipeIcon}>
                 <Utensils size={18} color={colors.green} />
@@ -329,6 +460,10 @@ export default function HomeScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  headerRow: { flexDirection: 'row', alignItems: 'center', width: '100%', minHeight: 44 },
+  headerCopy: { flex: 1, minWidth: 0 },
+  logo: { width: 82, height: 34, marginRight: spacing.sm },
+  notificationButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   focusCard: {
     backgroundColor: colors.softGreen,
     borderRadius: radius.lg,
@@ -337,10 +472,14 @@ const s = StyleSheet.create({
     padding: spacing.cardPadding,
     marginBottom: spacing.lg,
   },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.green, marginBottom: 6 },
+  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.greenInk, marginBottom: 6 },
   focusTitle: { fontFamily: 'Roboto', fontSize: 22, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  profileErrorText: { fontFamily: 'Roboto', fontSize: 16, lineHeight: 23, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  profileRetry: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: spacing.sm },
+  profileRetryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  pressed: { opacity: 0.82 },
   copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary },
-  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.md, alignSelf: 'flex-start', paddingVertical: 4 },
+  inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.md, alignSelf: 'flex-start', minHeight: 44, paddingVertical: 4 },
   inlineText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   summaryRow: { flexDirection: 'row', marginBottom: spacing.lg },
   summaryCard: {
@@ -374,7 +513,7 @@ const s = StyleSheet.create({
   articleIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
   insightTitle: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginBottom: 8 },
   read: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
-  meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.muted },
+  meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xl },
   tool: {
     backgroundColor: colors.surface,

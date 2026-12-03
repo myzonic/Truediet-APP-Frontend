@@ -76,7 +76,12 @@ export async function signUp(name: string, email: string, password: string) {
  * Direct Google OAuth sign-in using the custom backend `/api/auth/google/start`
  * and `/api/auth/google/callback` flow (no Better Auth).
  */
-export async function signInWithGoogle(): Promise<{ user: User | null; session: Session | null; cancelled?: boolean }> {
+export async function signInWithGoogle(): Promise<{
+  user: User | null;
+  session: Session | null;
+  cancelled?: boolean;
+  isNewUser?: boolean;
+}> {
   const redirectUri = Linking.createURL('auth-callback');
   const startUrl = `${API_BASE_URL}/api/auth/google/start?redirect_uri=${encodeURIComponent(redirectUri)}`;
 
@@ -98,7 +103,8 @@ export async function signInWithGoogle(): Promise<{ user: User | null; session: 
   }
 
   await persistTokens({ token, session: { token: sessionToken || token } });
-  return refetchSession();
+  const session = await refetchSession();
+  return { ...session, isNewUser: qp.isNewUser === '1' };
 }
 
 /**

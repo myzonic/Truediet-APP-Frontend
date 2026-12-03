@@ -8,7 +8,7 @@ import { radius, spacing, dimensions } from '../theme/tokens';
 import { signIn, signUp, signInWithGoogle, requestPasswordReset, sendVerificationEmail } from '../lib/auth-service';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
-import { saveProfile } from '../lib/profile';
+import { loadProfile, saveProfile } from '../lib/profile';
 import { API_BASE_URL } from '../lib/api-client';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -17,6 +17,11 @@ import { BaseButton } from '../components/BaseButton';
 import { GoogleIcon } from '../components/GoogleIcon';
 import { Pill } from '../components/Pill';
 import { friendlyAuthError } from '../lib/auth-errors';
+
+type RetryAction = { kind: 'save' | 'load'; userId: string };
+
+const OWNERSHIP_ERROR =
+  'We could not confirm this profile belongs to your account. Please try again.';
 
 export default function AccountSetupScreen({ navigation, route }: any) {
   const [mode, setMode] = useState<'signup' | 'signin'>(
@@ -46,10 +51,17 @@ export default function AccountSetupScreen({ navigation, route }: any) {
   const googleBusy = useRef(false);
   const resetBusyRef = useRef(false);
   const verifyBusyRef = useRef(false);
-  // The account/session already exists; only the profile write needs retrying.
-  const profileRetry = useRef(false);
+  // A failed save/load is retried against the existing session; it must never
+  // create a second account or repeat the authentication request.
+  const retryAction = useRef<RetryAction | null>(null);
+  const accountUserId = useRef('');
+  const pendingAssessmentSave = useRef(false);
   const { refetchSession } = useAuth();
   const { data } = useOnboarding();
+  // Only a flow that came through the assessment can write its answers. A
+  // normal sign-in on a shared device may still have another member's cached
+  // answers, so mode alone is not proof of ownership.
+  const assessmentSource = route?.params?.source === 'assessment';
 
   useEffect(() => {
     let active = true;
@@ -79,61 +91,119 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     password.length >= 8 &&
     (!isSignUp || (name.trim().length > 1 && password === confirmPassword && acceptedTerms));
 
-  /** Shared tail of every successful sign-in path. */
-  const finishAccount = async () => {
-    await refetchSession();
-    const hasAssessment =
-      Boolean(data.goal) ||
-      Boolean(data.age) ||
-      Boolean(data.sex) ||
-      Boolean(data.height) ||
-      Boolean(data.weight) ||
-      (data.allergies?.length ?? 0) > 0 ||
-      (data.dietaryPreferences?.length ?? 0) > 0;
-    if (!hasAssessment) {
-      profileRetry.current = false;
-      const root = navigation.getParent?.('Root') || navigation.getParent?.();
-      if (root?.replace) {
-        root.replace('Main');
-      } else {
-        navigation.navigate('NutritionProfile');
-      }
-      return true;
+  const hasAssessmentData = () =>
+    Boolean(data.goal) ||
+    Boolean(data.age) ||
+    Boolean(data.sex) ||
+    Boolean(data.height) ||
+    Boolean(data.weight) ||
+    (data.allergies?.length ?? 0) > 0 ||
+    (data.dietaryPreferences?.length ?? 0) > 0;
+
+  const goHome = () => {
+    const root = navigation.getParent?.('Root') || navigation.getParent?.();
+    if (root?.replace) {
+      root.replace('Main');
+    } else {
+      navigation.navigate('NutritionProfile');
     }
+  };
+
+  const profileBelongsTo = (userId: string, res: any) => {
+    if (!res?.user?.id || res.user.id !== userId) return false;
+    if (res?.profile?.userId && res.profile.userId !== userId) return false;
+    return true;
+  };
+
+  /** New-account registration only: save the assessment collected in this flow. */
+  const saveAssessment = async (userId: string) => {
     try {
-      await saveProfile(data);
-      profileRetry.current = false;
+      const profile = await saveProfile(data);
+      if (profile?.userId && profile.userId !== userId) {
+        throw new Error(OWNERSHIP_ERROR);
+      }
+      retryAction.current = null;
       setErrorMessage('');
       navigation.navigate('NutritionProfile');
       return true;
     } catch (e: any) {
-      const retryLabel = isSignUp ? 'Continue to My Profile' : 'Sign In & Continue';
       if (e?.status === 401 || e?.status === 403) {
-        profileRetry.current = false;
+        retryAction.current = null;
+        pendingAssessmentSave.current = false;
         setMode('signin');
         setErrorMessage('Your session expired — sign in again to save your nutrition profile.');
       } else {
-        profileRetry.current = true;
-        setErrorMessage(
-          e?.message
-            ? `${e.message} Tap "${retryLabel}" to retry.`
-            : `Your account was created, but your nutrition profile could not be saved. Tap "${retryLabel}" to retry.`
-        );
+        retryAction.current = { kind: 'save', userId };
+        const message = e?.message
+          ? friendlyAuthError(e.message)
+          : 'Your account was created, but your nutrition profile could not be saved.';
+        setErrorMessage(`${message} Tap "Continue to My Profile" to retry.`);
       }
       return false;
     }
   };
 
-  /** Reuse the existing session instead of creating another account. */
-  const retryProfileSave = async () => {
-    if (submitting.current || pendingVerify) return;
+  /** Existing-account sign-in only: read and verify the saved profile. */
+  const loadExistingProfile = async (userId: string) => {
+    try {
+      const res = await loadProfile();
+      if (!profileBelongsTo(userId, res)) {
+        throw new Error(OWNERSHIP_ERROR);
+      }
+      retryAction.current = null;
+      setErrorMessage('');
+      goHome();
+      return true;
+    } catch (e: any) {
+      if (e?.status === 401 || e?.status === 403) {
+        retryAction.current = null;
+        setMode('signin');
+        setErrorMessage('Your session expired — sign in again to continue.');
+      } else {
+        retryAction.current = { kind: 'load', userId };
+        const message = e?.message
+          ? friendlyAuthError(e.message)
+          : 'Signed in, but your saved profile could not be loaded.';
+        setErrorMessage(`${message} Tap "Sign In & Continue" to retry.`);
+      }
+      return false;
+    }
+  };
+
+  /** Shared tail after auth succeeds. Sign-in reads; registration may save. */
+  const finishAccount = async (userId: string, saveAssessmentData: boolean) => {
+    await refetchSession();
+    if (saveAssessmentData) {
+      return saveAssessment(userId);
+    }
+    return loadExistingProfile(userId);
+  };
+
+  const finishGoogleAccount = async (userId: string, isNewUser: boolean) => {
+    await refetchSession();
+    const shouldSave =
+      isSignUp && isNewUser && assessmentSource && hasAssessmentData();
+    if (shouldSave) {
+      return saveAssessment(userId);
+    }
+    return loadExistingProfile(userId);
+  };
+
+  /** Reuse the existing session instead of repeating authentication. */
+  const retryPending = async () => {
+    const pending = retryAction.current;
+    if (!pending || submitting.current || pendingVerify) return false;
     submitting.current = true;
     setLoading(true);
     setErrorMessage('');
     try {
-      await finishAccount();
+      if (pending.kind === 'save') {
+        return await saveAssessment(pending.userId);
+      }
+      return await loadExistingProfile(pending.userId);
     } catch (err: any) {
       setErrorMessage(friendlyAuthError(err?.message));
+      return false;
     } finally {
       submitting.current = false;
       setLoading(false);
@@ -142,8 +212,8 @@ export default function AccountSetupScreen({ navigation, route }: any) {
 
   const handleSubmit = async () => {
     if (submitting.current || pendingVerify) return;
-    if (profileRetry.current) {
-      await retryProfileSave();
+    if (retryAction.current) {
+      await retryPending();
       return;
     }
     if (isSignUp && password !== confirmPassword) {
@@ -158,16 +228,23 @@ export default function AccountSetupScreen({ navigation, route }: any) {
     try {
       if (isSignUp) {
         const res = await signUp(name.trim(), email.trim().toLowerCase(), password);
-        profileRetry.current = true;
+        accountUserId.current = res.user.id;
+        const saveAssessmentData = assessmentSource && hasAssessmentData();
+        pendingAssessmentSave.current = saveAssessmentData;
+        retryAction.current = saveAssessmentData
+          ? { kind: 'save', userId: res.user.id }
+          : null;
         if (serverFlags.emailVerification || res.verificationEmailSent) {
           setPendingVerify(email.trim().toLowerCase());
           return;
         }
-        await finishAccount();
+        await finishAccount(res.user.id, saveAssessmentData);
       } else {
-        await signIn(email.trim().toLowerCase(), password);
-        profileRetry.current = true;
-        await finishAccount();
+        const res = await signIn(email.trim().toLowerCase(), password);
+        accountUserId.current = res.user.id;
+        pendingAssessmentSave.current = false;
+        retryAction.current = null;
+        await finishAccount(res.user.id, false);
       }
     } catch (err: any) {
       setErrorMessage(friendlyAuthError(err?.message));
@@ -233,12 +310,19 @@ export default function AccountSetupScreen({ navigation, route }: any) {
 
   const continueAfterVerify = async () => {
     if (submitting.current) return;
+    const userId = accountUserId.current;
+    if (!userId) {
+      setPendingVerify(null);
+      setMode('signin');
+      setErrorMessage('Your session could not be confirmed. Please sign in again.');
+      return;
+    }
     setPendingVerify(null);
     submitting.current = true;
     setLoading(true);
     setErrorMessage('');
     try {
-      await finishAccount();
+      await finishAccount(userId, pendingAssessmentSave.current);
     } catch (err: any) {
       setErrorMessage(friendlyAuthError(err?.message));
     } finally {
@@ -250,14 +334,17 @@ export default function AccountSetupScreen({ navigation, route }: any) {
   const onGoogleSignIn = async () => {
     if (loading || googleBusy.current || submitting.current) return;
     googleBusy.current = true;
-    profileRetry.current = false;
+    retryAction.current = null;
+    accountUserId.current = '';
+    pendingAssessmentSave.current = false;
     setErrorMessage('');
     setLoading(true);
     try {
       const result = await signInWithGoogle();
       if (result.cancelled) return;
       if (result.user) {
-        await finishAccount();
+        accountUserId.current = result.user.id;
+        await finishGoogleAccount(result.user.id, Boolean(result.isNewUser));
       } else {
         setErrorMessage('Google sign-in did not complete — please try again.');
       }
@@ -285,7 +372,11 @@ export default function AccountSetupScreen({ navigation, route }: any) {
             onPress={() => {
               if (!isSignUp) {
                 setMode('signup');
-                profileRetry.current = false;
+                retryAction.current = null;
+                accountUserId.current = '';
+                pendingAssessmentSave.current = false;
+                setPendingVerify(null);
+                setVerifyMsg('');
               }
               setErrorMessage('');
             }}
@@ -299,7 +390,11 @@ export default function AccountSetupScreen({ navigation, route }: any) {
             onPress={() => {
               if (isSignUp) {
                 setMode('signin');
-                profileRetry.current = false;
+                retryAction.current = null;
+                accountUserId.current = '';
+                pendingAssessmentSave.current = false;
+                setPendingVerify(null);
+                setVerifyMsg('');
               }
               setErrorMessage('');
             }}

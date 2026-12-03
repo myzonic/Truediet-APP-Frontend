@@ -15,38 +15,33 @@ export type { LearnArticle, LearnTopic, Myth, Recipe };
 export interface ContentDetail extends ContentSummary {}
 
 let cached: { items: ContentDetail[]; fetchedAt: number } | null = null;
+let inflight: Promise<ContentDetail[]> | null = null;
 const CACHE_MS = 5 * 60 * 1000;
 
 async function fetchAll(): Promise<ContentDetail[]> {
   if (cached && Date.now() - cached.fetchedAt < CACHE_MS) {
     return cached.items;
   }
-  const items = await loadContent(undefined, undefined);
-  // Non-premium items already carry their body from the list; only premium
-  // items still need the (subscription-gated) detail call.
-  const detailed = await Promise.all(
-    items.map(async (item) => {
-      if (!item.isPremium || item.body) return item as ContentDetail;
-      try {
-        // Premium detail is subscription-gated, so it must carry the bearer
-        // token. A raw fetch here always answered 401, so premium bodies never
-        // loaded even for entitled members.
-        const data = await apiFetch<{ item?: ContentDetail }>(
-          `/api/content/${encodeURIComponent(item.slug)}`,
-          { method: 'GET' }
-        );
-        return { ...item, ...(data?.item || {}) } as ContentDetail;
-      } catch {
-        return item as ContentDetail;
-      }
-    })
-  );
-  cached = { items: detailed, fetchedAt: Date.now() };
-  return detailed;
+  // Screens such as Home ask for several libraries at once. Share one request
+  // instead of fetching the same catalogue in parallel.
+  if (inflight) return inflight;
+
+  inflight = (async () => {
+    const items = await loadContent(undefined, undefined);
+    cached = { items: items as ContentDetail[], fetchedAt: Date.now() };
+    return cached.items;
+  })();
+
+  try {
+    return await inflight;
+  } finally {
+    inflight = null;
+  }
 }
 
 export function clearContentCache(): void {
   cached = null;
+  inflight = null;
 }
 
 // ---------------------------------------------------------------- markdown
@@ -69,7 +64,13 @@ function parseSections(body: string): { heading: string; body: string }[] {
   for (let i = 0; i < marks.length; i++) {
     const start = marks[i].end;
     const end = i + 1 < marks.length ? marks[i + 1].index : body.length;
-    sections.push({ heading: marks[i].heading, body: body.slice(start, end).trim() });
+    // The seed appends the education disclaimer as a blockquote at the end of
+    // the body. Screens render their own disclaimer, so drop the duplicate.
+    const text = body
+      .slice(start, end)
+      .replace(/\n*>\s*True Diet provides education[^\n]*/gi, '')
+      .trim();
+    sections.push({ heading: marks[i].heading, body: text });
   }
   return sections;
 }
@@ -88,6 +89,26 @@ function minutesFrom(text: string | undefined): number | undefined {
 }
 
 // ---------------------------------------------------------------- topics
+
+/**
+ * The Education Hub presents the curriculum in this order. The API orders by
+ * publish date, so without this the newest topic (Peptides & Supplements)
+ * appears first and the foundational topics end up at the bottom.
+ */
+const TOPIC_ORDER = [
+  'Nutrition Basics',
+  'Calories & Energy Balance',
+  'Macronutrients',
+  'Food Labels',
+  'Myths & Misinformation',
+  'Peptides & Supplements',
+];
+
+function topicRank(title: string): number {
+  const index = TOPIC_ORDER.indexOf(title);
+  return index === -1 ? TOPIC_ORDER.length : index;
+}
+
 export async function loadTopics(): Promise<LearnTopic[]> {
   try {
     const items = await fetchAll();
@@ -95,18 +116,20 @@ export async function loadTopics(): Promise<LearnTopic[]> {
     if (!topics.length) return learnTopics;
 
     const articles = items.filter((item) => item.type === 'article');
-    return topics.map((topic) => {
-      const topicBody = topic.body || '';
-      const intro = paragraphs(topicBody).filter((p) => !p.startsWith('>'))[0] || '';
-      const own = articles.filter((article) => article.category === topic.title);
-      return {
-        slug: topic.slug.replace(/^topic-/, ''),
-        title: topic.title,
-        subtitle: topic.subtitle,
-        intro,
-        articles: own.map(toArticle),
-      };
-    });
+    return topics
+      .map((topic) => {
+        const topicBody = topic.body || '';
+        const intro = paragraphs(topicBody).filter((p) => !p.startsWith('>'))[0] || '';
+        const own = articles.filter((article) => article.category === topic.title);
+        return {
+          slug: topic.slug.replace(/^topic-/, ''),
+          title: topic.title,
+          subtitle: topic.subtitle,
+          intro,
+          articles: own.map(toArticle),
+        };
+      })
+      .sort((a, b) => topicRank(a.title) - topicRank(b.title));
   } catch {
     return learnTopics;
   }
@@ -157,7 +180,8 @@ export async function loadMyths(): Promise<Myth[]> {
       const label = item.subtitle || '';
       const short = parts.find((p) => !p.startsWith('>') && !p.startsWith('##') && !p.startsWith('**')) || '';
       const section = (heading: string) =>
-        parseSections(rest).find((s) => s.heading.toLowerCase() === heading)?.body || '';
+        parseSections(rest).find((s) => s.heading.toLowerCase() === heading.toLowerCase())?.body ||
+        '';
       return {
         id: item.slug.replace(/^myth-/, ''),
         claim: item.title,
