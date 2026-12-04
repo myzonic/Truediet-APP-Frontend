@@ -61,7 +61,7 @@ export default function TopicScreen({ navigation, route }: any) {
         {loading ? (
           <View style={s.state}>
             <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading topic articles" />
-            <Text style={s.stateText}>Loading articles…</Text>
+            <Text style={s.stateText}>Loading articlesâ€¦</Text>
           </View>
         ) : loadError ? (
           <View style={[s.empty, s.state]}>
@@ -120,8 +120,8 @@ export default function TopicScreen({ navigation, route }: any) {
   );
 }
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' },
-  content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 40, backgroundColor: colors.background },
+  safe: { flex: 1, width: '100%', backgroundColor: colors.softBlue, alignItems: 'center' },
+  content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 24, paddingBottom: 40, backgroundColor: colors.background },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 25 },
   eyebrow: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
   title: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 38, fontWeight: '700', color: colors.text, marginTop: 8 },

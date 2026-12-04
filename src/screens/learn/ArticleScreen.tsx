@@ -103,7 +103,7 @@ export default function ArticleScreen({ navigation, route }: any) {
       } else {
         await saveContent(savedId, {
           title: article.title,
-          subtitle: `${topicTitle} · ${article.readTime} read`,
+          subtitle: `${topicTitle} Â· ${article.readTime} read`,
           route: 'Article',
           type: 'article',
         });
@@ -122,7 +122,7 @@ export default function ArticleScreen({ navigation, route }: any) {
       <SafeAreaView style={s.safe}>
         <View style={s.loading}>
           <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading article" />
-          <Text style={s.loadingText}>Loading article…</Text>
+          <Text style={s.loadingText}>Loading articleâ€¦</Text>
         </View>
       </SafeAreaView>
     );
@@ -209,8 +209,8 @@ export default function ArticleScreen({ navigation, route }: any) {
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' },
-  content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 50, backgroundColor: colors.background },
+  safe: { flex: 1, width: '100%', backgroundColor: colors.softBlue, alignItems: 'center' },
+  content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 24, paddingBottom: 50, backgroundColor: colors.background },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, marginTop: 10 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: 27 },
