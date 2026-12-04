@@ -103,6 +103,14 @@ never writes a token to AsyncStorage; only the non-sensitive cached identity
 
 ## 4. Email and password — Verified
 
+> **Current verification gate:** a new email/password account receives a
+> session at registration and may call `/api/auth/session` plus the resend
+> endpoint, but protected profile and application routes return
+> `403 EMAIL_NOT_VERIFIED` until the address is confirmed.
+> `server/scripts/auth-email-flow.mjs` (`npm run test:auth-email`) verifies
+> that contract locally, including invalid, expired and reused tokens. The
+> table below records the earlier pre-gate production run.
+
 Script: `scripts/auth-e2e.mjs` (real HTTPS requests to production).
 
 | Check | Result |
@@ -131,14 +139,19 @@ app route.
 ## 5. Google Sign-In
 
 Configured and enabled in production (`/health` → `googleSignInEnabled: true`,
-callback `https://api.true-diet.com/api/auth/callback/google`).
+callback `https://api.true-diet.com/api/auth/google/callback`).
 
-Flow: `authClient.signIn.social({ provider: "google" })` → the Expo plugin
-opens the provider page via the backend's expo-authorization-proxy → the
-authorization code is exchanged **server-side** with the client secret → the
-session cookie comes back to SecureStore.
+Flow: `signInWithGoogle()` opens `/api/auth/google/start` in the system
+browser → Google's authorization page → the backend exchanges the code
+**server-side** with the client secret → `/api/auth/google/callback` redirects
+to the app scheme with a token, session token and `isNewUser=1|0` → the app
+stores the session in SecureStore.
 
-Verified: the flow is reachable and the button renders (health flag true).
+Verified: the live start endpoint returns `302` to
+`accounts.google.com/o/oauth2/v2/auth` with a client id, the production
+callback, a state value, `response_type=code`,
+`scope=openid email profile` and `prompt=select_account`. The button also
+renders because `/health` reports `googleSignInEnabled: true`.
 **Pending:** a completed Google round-trip on a signed device build. The
 existing Google OAuth client and callback are unchanged.
 
@@ -174,7 +187,7 @@ on use.
 | Requirement | Status |
 |---|---|
 | Session persisted in SecureStore | Yes — Expo plugin storage |
-| Restored after app restart | Yes — `RootNavigator` opens `Main` when a session exists |
+| Restored after app restart | Yes — `RootNavigator` opens `Main` for verified sessions and the verification step for unverified ones |
 | Survives a temporary network loss | Yes — cached identity, previous state kept |
 | Refreshed while active | Yes — `updateAge` 1 day server-side; foreground check |
 | Revoked session noticed | Yes — foreground re-check, and any 401 clears state |
@@ -251,12 +264,32 @@ Frontend (`myzonic/Truediet-APP-Frontend`):
 - `scripts/auth-e2e.mjs` (new)
 - `scripts/auth-ratelimit.mjs` (new)
 
+### Verification-gate change set (current)
+
+Backend (`myzonic/Truediet-APP-Backend`):
+- `src/lib/session.ts` (verified-session helper and `EMAIL_NOT_VERIFIED` response)
+- `src/routes/auth.ts`
+- `src/routes/account.ts`, `appointments.ts`, `cal.ts`, `content.ts`, `messages.ts`, `preferences.ts`, `profile.ts`, `push.ts`, `registrations.ts`, `resource.ts`, `saved.ts`, `subscription.ts`, `track.ts`, `voice.ts`
+- `scripts/auth-email-flow.mjs`
+
+Frontend (`myzonic/Truediet-APP-Frontend`):
+- `src/lib/api-client.ts`
+- `src/lib/auth-service.ts`
+- `src/context/AuthContext.tsx`
+- `src/navigation/RootNavigator.tsx`
+- `src/navigation/AppNavigator.tsx`
+- `src/screens/AccountSetupScreen.tsx`
+- `docs/release/AUTH.md`
+
 ---
 
 ## 12. Remaining deployment requirements
 
-1. `EMAIL_VERIFICATION_ENABLED=true` is live; verification is optional at
-   sign-in by design so unverified historical accounts keep working.
+1. `EMAIL_VERIFICATION_ENABLED=true` is live. Email/password accounts can
+   sign in while unverified so they can resend the verification email, but
+   protected profile and application routes return `403 EMAIL_NOT_VERIFIED`
+   until the address is confirmed. Google accounts are verified by the OAuth
+   callback.
 2. `TRUSTED_ORIGINS` should list any additional web origin that will call the
    API (the mobile scheme `truediet://` is already trusted).
 3. `BETTER_AUTH_URL` must remain `https://api.true-diet.com`, otherwise

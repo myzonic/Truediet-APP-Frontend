@@ -56,12 +56,24 @@ export default function AccountSetupScreen({ navigation, route }: any) {
   const retryAction = useRef<RetryAction | null>(null);
   const accountUserId = useRef('');
   const pendingAssessmentSave = useRef(false);
-  const { refetchSession } = useAuth();
+  const { refetchSession, user: authUser } = useAuth();
   const { data } = useOnboarding();
   // Only a flow that came through the assessment can write its answers. A
   // normal sign-in on a shared device may still have another member's cached
   // answers, so mode alone is not proof of ownership.
   const assessmentSource = route?.params?.source === 'assessment';
+
+  // A member who restarts the app while still unverified already has a valid
+  // session. Skip the sign-in form and show the resend/continue state directly.
+  useEffect(() => {
+    if (route?.params?.source !== 'verification') return;
+    if (!authUser || authUser.emailVerified !== false) return;
+    setMode('signin');
+    setEmail(authUser.email);
+    setPendingVerify(authUser.email);
+    setVerifyMsg('Please verify your email to continue. Open the link we sent you, then tap Continue.');
+    accountUserId.current = authUser.id;
+  }, [route?.params?.source, authUser?.id, authUser?.email, authUser?.emailVerified]);
 
   useEffect(() => {
     let active = true;
@@ -127,7 +139,7 @@ export default function AccountSetupScreen({ navigation, route }: any) {
       navigation.navigate('NutritionProfile');
       return true;
     } catch (e: any) {
-      if (e?.status === 401 || e?.status === 403) {
+      if (e?.status === 401 || (e?.status === 403 && e?.code !== 'EMAIL_NOT_VERIFIED')) {
         retryAction.current = null;
         pendingAssessmentSave.current = false;
         setMode('signin');
@@ -155,7 +167,7 @@ export default function AccountSetupScreen({ navigation, route }: any) {
       goHome();
       return true;
     } catch (e: any) {
-      if (e?.status === 401 || e?.status === 403) {
+      if (e?.status === 401 || (e?.status === 403 && e?.code !== 'EMAIL_NOT_VERIFIED')) {
         retryAction.current = null;
         setMode('signin');
         setErrorMessage('Your session expired — sign in again to continue.');
@@ -172,7 +184,13 @@ export default function AccountSetupScreen({ navigation, route }: any) {
 
   /** Shared tail after auth succeeds. Sign-in reads; registration may save. */
   const finishAccount = async (userId: string, saveAssessmentData: boolean) => {
-    await refetchSession();
+    const sessionResult = await refetchSession();
+    const verified = sessionResult?.user?.emailVerified !== false;
+    if (!verified) {
+      setPendingVerify(sessionResult?.user?.email || email.trim().toLowerCase());
+      setVerifyMsg('Please verify your email to continue. Open the link we sent you, then tap Continue.');
+      return false;
+    }
     if (saveAssessmentData) {
       return saveAssessment(userId);
     }

@@ -20,8 +20,12 @@ export default function RootNavigator() {
   const { user, isLoading } = useAuth();
   const initialRoute = useRef<'Onboarding' | 'Main' | null>(null);
 
+  // An unverified email/password account has a valid session but must finish
+  // verification before it can reach protected profile/app screens.
+  const needsVerification = Boolean(user && user.emailVerified === false);
+
   if (initialRoute.current === null && !isLoading) {
-    initialRoute.current = user ? 'Main' : 'Onboarding';
+    initialRoute.current = needsVerification ? 'Onboarding' : user ? 'Main' : 'Onboarding';
   }
 
   if (initialRoute.current === null) {
@@ -34,7 +38,11 @@ export default function RootNavigator() {
 
   return (
     <Stack.Navigator id="Root" initialRouteName={initialRoute.current} screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Onboarding" component={AppNavigator} />
+      <Stack.Screen
+        name="Onboarding"
+        component={AppNavigator}
+        initialParams={needsVerification ? { initialRouteName: 'AccountSetup', initialParams: { mode: 'signin', source: 'verification' } } : undefined}
+      />
       <Stack.Screen name="Main" component={MainNavigator} />
     </Stack.Navigator>
   );

@@ -100,8 +100,9 @@ export async function apiFetch<T = any>(path: string, options: ApiOptions = {}):
       (data && (data.error || data.message)) || `Request failed with status ${response.status}`;
     // Attach the status so callers can tell a genuinely expired session (401)
     // from a transient network/server failure and keep credentials in the latter.
-    const error = new Error(message) as Error & { status?: number };
+    const error = new Error(message) as Error & { status?: number; code?: string };
     error.status = response.status;
+    error.code = data?.code || data?.error;
     throw error;
   }
 

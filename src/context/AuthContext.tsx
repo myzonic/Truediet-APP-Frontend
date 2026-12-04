@@ -11,6 +11,7 @@ interface User {
   name: string;
   email: string;
   image?: string | null;
+  emailVerified?: boolean;
 }
 
 interface Session {
@@ -27,7 +28,7 @@ interface AuthContextType {
   /** True only once a real session has been confirmed by the server. */
   isAuthenticated: boolean;
   signOutUser: () => Promise<void>;
-  refetchSession: () => Promise<void>;
+  refetchSession: () => Promise<{ user: User | null; session: Session | null }>;
   updateName: (name: string) => Promise<{ user: User | null }>;
 }
 
@@ -52,7 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const everSignedIn = useRef(false);
   const lastCheck = useRef(0);
 
-  const fetchSession = useCallback(async () => {
+  const fetchSession = useCallback(async (): Promise<{ user: User | null; session: Session | null }> => {
     try {
       const result = await getSession();
       if (result.user) {
@@ -72,6 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(null);
         await SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined);
       }
+      return result;
     } catch {
       // Network failure (offline, DNS, timeout): the stored session may still
       // be perfectly valid. Clearing it here would sign a member out for
@@ -92,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setSession(null);
         }
       }
+      return { user: null, session: null };
     } finally {
       lastCheck.current = Date.now();
       setIsLoading(false);
@@ -178,7 +181,7 @@ export const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   isAuthenticated: false,
   signOutUser: async () => {},
-  refetchSession: async () => {},
+  refetchSession: async () => ({ user: null, session: null }),
   updateName: async () => ({ user: null }),
 });
 

@@ -148,7 +148,10 @@ export async function refetchSession(): Promise<{ user: User | null; session: Se
  * cached identity until the next successful check.
  */
 async function handleSessionError(error: any): Promise<{ user: null; session: null }> {
-  if (error?.status !== 401 && error?.status !== 403) throw error;
+  // A 403 can mean "signed in but not verified yet". A 401 is the only real
+  // auth rejection; clearing credentials on 403 would strand an unverified
+  // member at the welcome screen with no way to resend the verification email.
+  if (error?.status !== 401) throw error;
   await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
   await SecureStore.deleteItemAsync(SESSION_TOKEN_KEY_NAME);
   await SecureStore.deleteItemAsync(COOKIE_KEY);
