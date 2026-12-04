@@ -64,12 +64,29 @@ export async function startSpeechRecording(): Promise<void> {
     }
     webStream = await g.navigator.mediaDevices.getUserMedia({ audio: true });
     webChunks = [];
+
     const MR = g.MediaRecorder;
-    webMediaRecorder = new MR(webStream);
-    webMediaRecorder.ondataavailable = (e: any) => {
+    if (!MR) throw new Error('Audio recording is not supported in this browser.');
+    if (webMediaRecorder) {
+      try { webMediaRecorder.stop(); } catch {}
+      webMediaRecorder = null;
+    }
+
+    const recorder = new MR(webStream);
+    webMediaRecorder = recorder;
+    recorder.ondataavailable = (e: any) => {
       if (e.data && e.data.size > 0) webChunks.push(e.data);
     };
-    webMediaRecorder.start();
+    recorder.onerror = (err: any) => {
+      // Keep `webMediaRecorder` for diagnostics; stop() will surface any
+      // already-captured audio instead of silently dropping it.
+      void err;
+    };
+
+    // Periodic chunks plus an explicit requestData() on stop make capture
+    // robust on Chromium, Firefox and Safari instead of relying on one final
+    // event firing before `stop` resolves.
+    recorder.start(250);
     return;
   }
 
@@ -134,14 +151,30 @@ export async function stopSpeechAndTranscribeFull(language = 'en'): Promise<Voic
     if (!webMediaRecorder) {
       throw new Error('No active recording found.');
     }
+
+    const recorder = webMediaRecorder;
+    const chunks = webChunks;
     const blob: Blob = await new Promise((resolve, reject) => {
-      webMediaRecorder.onstop = () => {
-        const b = new Blob(webChunks, { type: webMediaRecorder.mimeType || 'audio/webm' });
+      recorder.onstop = () => {
+        const b = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
         resolve(b);
       };
-      webMediaRecorder.onerror = (err: any) => reject(err);
-      webMediaRecorder.stop();
+      recorder.onerror = (err: any) => reject(err);
+
+      try {
+        if (recorder.state === 'recording' || recorder.state === 'paused') {
+          recorder.requestData();
+        }
+      } catch {}
+
+      try {
+        if (recorder.state !== 'inactive') recorder.stop();
+        else resolve(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+      } catch (err) {
+        reject(err);
+      }
     });
+
     try {
       webStream?.getTracks?.().forEach((t: any) => t.stop());
     } catch {}
@@ -164,7 +197,7 @@ export async function stopSpeechAndTranscribeFull(language = 'en'): Promise<Voic
       method: 'POST',
       body: {
         audioBase64: base64,
-        mimeType: blob.type || 'audio/webm',
+        mimeType: (blob.type || 'audio/webm').split(';')[0].trim(),
         filename: 'recording.webm',
         language,
       },
