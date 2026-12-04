@@ -1,7 +1,7 @@
 export type MainStackParamList = {
   MainTabs: undefined;
   Topic: { category: string; title: string };
-  Article: { articleId: string; title: string };
+  Article: { articleId?: string; title?: string; category?: string } | undefined;
   Myths: undefined;
   MythDetail: { mythId: string; claim: string };
   MealLog: { mealType?: 'breakfast' | 'lunch' | 'dinner' | 'snack' } | undefined;
