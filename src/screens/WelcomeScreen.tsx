@@ -1,254 +1,109 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CONTENT_MAX_WIDTH } from '../theme/layout';
-import { BookOpen, ChartNoAxesColumnIncreasing, ShieldCheck, UserRoundCheck } from 'lucide-react-native';
-import { colors } from '../theme/colors';
-import { typography } from '../theme/typography';
-import { dimensions, radius, spacing } from '../theme/tokens';
-import { ScreenContainer } from '../components/ScreenContainer';
-import { useLayoutMetrics } from '../theme/responsive';
+import WelcomeScreenSvg from '../../assets/welcome-screen-1.svg';
+
+// The attached Figma export uses a fixed 412x915 artboard. Scale that exact
+// structure to fit any phone while keeping the button hit areas in sync.
+const DESIGN_WIDTH = 412;
+const DESIGN_HEIGHT = 915;
+
+const PRIMARY_X = 24;
+const PRIMARY_Y = 604.438;
+const PRIMARY_WIDTH = 364;
+const PRIMARY_HEIGHT = 56;
+
+const SECONDARY_X = 24;
+const SECONDARY_Y = 684;
+const SECONDARY_WIDTH = 364;
+const SECONDARY_HEIGHT = 207;
 
 export default function WelcomeScreen({ navigation }: { navigation: any }) {
-  const { columnsFor, gridItemWidth, gutter, height } = useLayoutMetrics();
-  const compactHeight = height <= 640;
-  // Two tidy columns on normal phones, one on very narrow devices. A fixed
-  // percentage made long labels wrap unevenly at 320pt.
-  const columns = columnsFor(2, 132);
-  const itemWidth = gridItemWidth(columns);
+  const [stage, setStage] = useState({ width: 0, height: 0 });
 
-  const Feature = ({ icon: Icon, text, color }: { icon: any; text: string; color: string }) => (
-    <View style={[s.feature, compactHeight && s.featureCompact, { width: itemWidth }]}>
-      <Icon size={compactHeight ? 17 : 19} color={color} />
-      <Text style={[s.featureText, compactHeight && s.featureTextCompact]}>{text}</Text>
-    </View>
+  const scale = Math.max(
+    0.1,
+    Math.min(stage.width / DESIGN_WIDTH || 0, stage.height / DESIGN_HEIGHT || 0)
   );
+  const renderedWidth = DESIGN_WIDTH * scale;
+  const renderedHeight = DESIGN_HEIGHT * scale;
+  const hasStage = stage.width > 0 && stage.height > 0;
+  const px = (value: number) => value * scale;
+
+  const goToGoal = () => navigation.navigate('Goal');
+  const goToSignIn = () => navigation.navigate('AccountSetup', { mode: 'signin' });
 
   return (
-    <SafeAreaView style={s.safe}>
-      <ScreenContainer fill contentContainerStyle={compactHeight ? s.contentCompact : undefined}>
-        <View style={s.wrap}>
-          <View style={[s.trust, compactHeight && s.trustCompact]}>
-            <ShieldCheck size={13} color={colors.green} />
-            <Text style={s.trustText}>Evidence-Based · Private by Design</Text>
-          </View>
-          <View style={[s.badge, compactHeight && s.badgeCompact]}>
-            <View style={s.dot} />
-            <Text style={s.badgeText}>CLINICAL DIETETICS STANDARD</Text>
-          </View>
-          <View style={[s.main, compactHeight && s.mainCompact]}>
-            <Image
-              source={require('../../assets/truediet-logo.png')}
-              style={[s.logo, compactHeight && s.logoCompact]}
-              accessible
-              accessibilityLabel="TrueDiet logo"
+    <SafeAreaView style={s.safe} edges={['top', 'right', 'bottom', 'left']}>
+      <View
+        style={s.stage}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setStage((prev) =>
+            Math.abs(prev.width - width) < 0.5 && Math.abs(prev.height - height) < 0.5
+              ? prev
+              : { width, height }
+          );
+        }}
+      >
+        {hasStage ? (
+          <View style={[s.design, { width: renderedWidth, height: renderedHeight }]}>
+            <WelcomeScreenSvg
+              width={renderedWidth}
+              height={renderedHeight}
+              preserveAspectRatio="xMidYMid meet"
+              style={s.svg}
             />
-            <Text style={[s.title, compactHeight && s.titleCompact]}>
-              Real Nutrition.{'\n'}
-              Real Science.{'\n'}
-              <Text style={s.orange}>Real Results.</Text>
-            </Text>
-            <Text style={[s.copy, compactHeight && s.copyCompact]}>
-              Cut through nutrition confusion with evidence-based guidance, practical tools, and personalized support from a Registered Dietitian.
-            </Text>
-            <View style={[s.line, compactHeight && s.lineCompact]}>
-              <View style={s.green} />
-              <View style={s.orangeLine} />
-            </View>
-            <View style={[s.grid, compactHeight && s.gridCompact, { columnGap: gutter }]}>
-              <Feature icon={ShieldCheck} text="Trusted Guidance" color={colors.green} />
-              <Feature icon={BookOpen} text="Expert Education" color={colors.deepTeal} />
-              <Feature icon={ChartNoAxesColumnIncreasing} text="Track & Improve" color={colors.green} />
-              <Feature icon={UserRoundCheck} text="Personalized Support" color={colors.orange} />
-            </View>
-          </View>
-          <View style={[s.actions, compactHeight && s.actionsCompact]}>
+
             <Pressable
-              onPress={() => navigation.navigate('Goal')}
+              onPress={goToGoal}
               accessibilityRole="button"
               accessibilityLabel="Get Started"
-              style={({ pressed }) => [s.start, compactHeight && s.startCompact, pressed && s.pressed]}
-            >
-              <Text style={s.startText}>Get Started</Text>
-            </Pressable>
+              accessibilityHint="Continue to the next onboarding screen"
+              testID="welcome-get-started"
+              hitSlop={8}
+              style={({ pressed }) => [
+                s.action,
+                {
+                  left: px(PRIMARY_X),
+                  top: px(PRIMARY_Y),
+                  width: px(PRIMARY_WIDTH),
+                  height: px(PRIMARY_HEIGHT),
+                },
+                pressed && s.pressed,
+              ]}
+            />
+
             <Pressable
-              onPress={() => navigation.navigate('AccountSetup', { mode: 'signin' })}
+              onPress={goToSignIn}
               accessibilityRole="button"
               accessibilityLabel="I Already Have an Account"
-              hitSlop={{ top: 14, bottom: 14, left: 10, right: 10 }}
-              style={[s.loginPressable, compactHeight && s.loginPressableCompact]}
-            >
-              <Text style={[s.login, compactHeight && s.loginCompact]}>I Already Have an Account</Text>
-            </Pressable>
+              accessibilityHint="Open sign in"
+              testID="welcome-already-have-account"
+              hitSlop={8}
+              style={({ pressed }) => [
+                s.action,
+                {
+                  left: px(SECONDARY_X),
+                  top: px(SECONDARY_Y),
+                  width: px(SECONDARY_WIDTH),
+                  height: px(SECONDARY_HEIGHT),
+                },
+                pressed && s.pressed,
+              ]}
+            />
           </View>
-        </View>
-      </ScreenContainer>
+        ) : null}
+      </View>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  wrap: {
-    flexGrow: 1,
-    width: '100%',
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    backgroundColor: colors.surface,
-  },
-  trust: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    gap: spacing.xs,
-    alignItems: 'center',
-  },
-  trustText: {
-    fontFamily: typography.ui,
-    fontSize: 11,
-    fontWeight: '500',
-    color: colors.green,
-  },
-  badge: {
-    marginTop: spacing.md,
-    minHeight: dimensions.inputHeight,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.softBlue,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.orange,
-  },
-  badgeText: {
-    fontFamily: typography.accent,
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.deepTeal,
-  },
-  main: {
-    width: '100%',
-    alignItems: 'center',
-    marginTop: spacing.lg,
-  },
-  logo: { width: 112, height: 78, resizeMode: 'contain' },
-  title: {
-    fontFamily: typography.display,
-    marginTop: spacing.md,
-    textAlign: 'center',
-    fontSize: 31,
-    lineHeight: 36,
-    fontWeight: '700',
-    color: colors.deepTeal,
-  },
-  orange: {
-    color: colors.orange,
-  },
-  copy: {
-    fontFamily: typography.ui,
-    marginTop: spacing.md,
-    textAlign: 'center',
-    fontSize: 14.5,
-    lineHeight: 27,
-    fontWeight: '400',
-    color: colors.charcoal,
-  },
-  line: {
-    marginTop: spacing.lg,
-    width: 40,
-    height: 2,
-    flexDirection: 'row',
-  },
-  green: {
-    flex: 1,
-    backgroundColor: colors.green,
-  },
-  orangeLine: {
-    flex: 1,
-    backgroundColor: colors.orange,
-  },
-  grid: {
-    marginTop: spacing.lg,
-    width: '100%',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: spacing.md,
-  },
-  feature: {
-    minHeight: 22,
-    paddingLeft: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  featureText: {
-    fontFamily: typography.ui,
-    flexShrink: 1,
-    marginLeft: spacing.sm,
-    fontSize: 12.5,
-    lineHeight: 17,
-    color: '#31445B',
-    fontWeight: '600',
-  },
-  actions: {
-    width: '100%',
-    marginTop: 'auto',
-    paddingBottom: spacing.xl,
-  },
-  start: {
-    minHeight: dimensions.buttonHeight,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.deepTeal,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  startText: {
-    fontFamily: typography.ui,
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 16,
-    flexShrink: 1,
-    textAlign: 'center',
-  },
-  login: {
-    fontFamily: typography.uiItalic,
-    textAlign: 'center',
-    marginTop: spacing.md,
-    color: colors.green,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  // Invisible padding only: the visible text position and footer spacing stay
-  // exactly where they were, but the whole row is a 44pt touch target.
-  loginPressable: { minHeight: 44, marginBottom: -15 },
-  // Compact-height phones only. These values keep the approved hierarchy and
-  // copy intact while making both actions reachable on the initial screen.
-  contentCompact: { paddingBottom: spacing.md },
-  trustCompact: { marginTop: spacing.sm },
-  badgeCompact: { marginTop: 6, minHeight: 40 },
-  mainCompact: { marginTop: spacing.sm },
-  logoCompact: { width: 100, height: 66 },
-  titleCompact: { marginTop: 6, fontSize: 28, lineHeight: 31 },
-  copyCompact: { marginTop: spacing.sm, fontSize: 14, lineHeight: 22 },
-  lineCompact: { marginTop: spacing.sm },
-  gridCompact: { marginTop: spacing.sm },
-  featureCompact: { minHeight: 18, paddingLeft: 2 },
-  featureTextCompact: { marginLeft: 5, fontSize: 12, lineHeight: 16 },
-  actionsCompact: { paddingBottom: spacing.md },
-  startCompact: { minHeight: dimensions.buttonHeightSmall, paddingVertical: 8 },
-  loginCompact: { marginTop: spacing.sm },
-  loginPressableCompact: { marginBottom: -19 },
-  pressed: {
-    opacity: 0.85,
-  },
+  safe: { flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
+  design: { position: 'relative', overflow: 'hidden', backgroundColor: '#fff' },
+  svg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  action: { position: 'absolute', backgroundColor: 'transparent' },
+  pressed: { opacity: 0.82 },
 });
