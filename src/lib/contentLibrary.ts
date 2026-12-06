@@ -75,6 +75,21 @@ function parseSections(body: string): { heading: string; body: string }[] {
   return sections;
 }
 
+// Resource bodies are seeded as simple markdown (title + subtitle + disclaimer)
+// and may also carry optional "## Section" headings. Exported so Resource Detail
+// can render clean sections instead of literal '#' / '>' characters.
+export function parseResourceSections(body?: string, subtitle?: string): { heading: string; body: string }[] {
+  if (!body) return [];
+  const { rest } = stripTitle(body);
+  const sections = parseSections(rest);
+  if (sections.length) return sections;
+  const intro = rest.replace(/\n*>\s*True Diet provides education[^\n]*/gi, '').trim();
+  if (!intro) return [];
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/[.!]+$/, '');
+  if (subtitle && normalize(intro) === normalize(subtitle)) return [];
+  return [{ heading: 'Overview', body: intro }];
+}
+
 function paragraphs(text: string): string[] {
   return text
     .split('\n\n')
@@ -299,7 +314,10 @@ export async function loadResourceBySlug(slug: string): Promise<LibraryItem & { 
   let data: { item?: any };
   try {
     data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(slug)}`, { method: 'GET' });
-  } catch {
+  } catch (error: any) {
+    // 403 payment_required means the resource exists but is gated. Rethrow so
+    // the detail screen can show a membership message instead of a retry loop.
+    if (error?.status === 403) throw error;
     return null;
   }
   const item = data?.item;

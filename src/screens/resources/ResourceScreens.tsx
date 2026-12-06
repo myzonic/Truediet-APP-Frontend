@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, FileText, Headphones, Heart, ListChecks, Mic, Play, Rss, Search, ShieldCheck, ShoppingCart, Sparkles } from 'lucide-react-native';
@@ -9,8 +9,8 @@ import { useLayoutMetrics, useResponsiveContentStyle } from '../../theme/respons
 import { allArticles } from '../../lib/learnContent';
 import { listRegistrations, registerForSession, unregisterFromSession, Registration } from '../../lib/registrations';
 import { hubItems, HubItem } from '../../lib/libraryContent';
-import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceBySlug, loadResourceFeatured, loadResourceRecommended, loadResourceRecentlyAdded, searchResources } from '../../lib/contentLibrary';
-import { loadSavedContent, ContentSummary, saveContent } from '../../lib/content';
+import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceBySlug, parseResourceSections, loadResourceFeatured, loadResourceRecommended, loadResourceRecentlyAdded, searchResources } from '../../lib/contentLibrary';
+import { loadSavedContent, ContentSummary, saveContent, unsaveContent } from '../../lib/content';
 import { listProgress, recordResourceView, completeResource, ResourceProgressItem } from '../../lib/resourceHub';
 
 const Shell=({navigation,children,hideBack}:{navigation:any;children:React.ReactNode;hideBack?:boolean})=>{
@@ -86,7 +86,7 @@ export function ResourcesHubScreen({navigation}:any){
     </View>
     <View style={s.section}>
       <Text style={s.sectionTitle}>My Saved Resources</Text>
-      {saved.length===0 ? <Text style={s.hint}>Nothing saved yet. Tap save on any resource to keep it here.</Text> : saved.map((item:ContentSummary)=><Pressable key={item.id} style={s.card} onPress={()=>navigation.navigate(item.route||'ResourceDetail',{title:item.title})}><Text style={s.label}>{(item.type||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text></Pressable>)}
+      {saved.length===0 ? <Text style={s.hint}>Nothing saved yet. Tap save on any resource to keep it here.</Text> : saved.map((item:ContentSummary)=><Pressable key={item.id} style={s.card} onPress={()=>navigation.navigate(item.route||'ResourceDetail',{title:item.title,slug:item.slug||item.id})}><Text style={s.label}>{(item.type||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text></Pressable>)}
     </View>
     {continueItems.length>0 && <View style={s.section}>
       <Text style={s.sectionTitle}>Continue Where You Left Off</Text>
@@ -97,17 +97,149 @@ export function ResourcesHubScreen({navigation}:any){
 
 export function ResourceDetailScreen({navigation,route}:any){
   const slug=route?.params?.slug as string|undefined;
-  const fallbackTitle=route?.params?.title||'A practical nutrition guide';
+  const fallbackTitle=route?.params?.title||'A practical nutrition guide.';
+  const fallbackCopy='Use this evidence-based resource at your own pace. It is designed to help you build understanding, not follow rigid food rules.';
+  const fallbackSections=[
+    ['Start with understanding','Before changing anything, get curious about what you already do and why. Awareness is the foundation of change.'],
+    ['Make it flexible','Adapt every suggestion to your culture, budget, preferences and schedule. There is no single correct way.'],
+    ['Focus on addition','Think about what you can include — more plants, protein, fluids and sleep — rather than what to remove.'],
+    ['Return often','This guide is meant to be revisited. Understanding builds gradually, and reminders help.'],
+  ];
   const [resource,setResource]=useState<(LibraryItem & { body?: string }) | null>(null);
+  const [status,setStatus]=useState<'idle'|'loading'|'loaded'|'error'|'locked'>(slug?'loading':'idle');
+  const [reloadKey,setReloadKey]=useState(0);
   const [saving,setSaving]=useState(false);
+  const [saved,setSaved]=useState(false);
   const [finishing,setFinishing]=useState(false);
   const [done,setDone]=useState(false);
-  const [loading,setLoading]=useState(Boolean(slug));
-  useEffect(()=>{let active=true;if(!slug){setLoading(false);return()=>{active=false;};}setLoading(true);setDone(false);loadResourceBySlug(slug).then((r)=>{if(active)setResource(r);}).catch(()=>{if(active)setResource(null);}).finally(()=>{if(active)setLoading(false);});recordResourceView(slug);return()=>{active=false;};},[slug]);
-  const onFinish=async()=>{if(!slug||finishing)return;setFinishing(true);try{await completeResource(slug);setDone(true);Alert.alert('Nice work','Marked as complete. Find it under My Resources > Completed.');}catch(e:any){Alert.alert('Could not update',e?.message||'Please sign in and try again.');}finally{setFinishing(false);}};
-  const title=resource?.title || fallbackTitle;
-  const onSave=async()=>{if(saving)return;setSaving(true);const id=`resource-${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;try{await saveContent(id,{title,subtitle:'Guide',route:'ResourceDetail',type:'resource'});Alert.alert('Saved','This resource was added to your saved content.');}catch(e:any){Alert.alert('Could not save',e?.message||'Please try again.');}finally{setSaving(false);}};
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>RESOURCE</Text><Text style={s.title}>{title}</Text>{resource?.category?<Text style={s.meta}>{resource.category}</Text>:null}{loading?<Text style={s.hint}>Loading this resource…</Text>:<><Text style={s.copy}>{resource?.subtitle||'Use this evidence-based resource at your own pace. It is designed to help you build understanding, not follow rigid food rules.'}</Text><View style={s.callout}><Text style={s.calloutLabel}>HOW TO USE THIS</Text><Text style={s.calloutText}>Read a section at a time. Notice what feels realistic for your life, and start there — small, steady steps are easier to keep.</Text></View>{(resource?.body?[{h:'Overview',b:resource.body}]:[['Start with understanding','Before changing anything, get curious about what you already do and why. Awareness is the foundation of change.'],['Make it flexible','Adapt every suggestion to your culture, budget, preferences and schedule. There is no single correct way.'],['Focus on addition','Think about what you can include — more plants, protein, fluids and sleep — rather than what to remove.'],['Return often','This guide is meant to be revisited. Understanding builds gradually, and reminders help.']]).map((item:any,i:number)=>{const h=item.h||item[0];const b=item.b||item[1];return <View key={h||i} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>;})}</>}<Pressable style={[s.cta,saving&&{opacity:.6}]} disabled={saving} onPress={onSave}><Text style={s.ctaText}>{saving?'Saving...':'Save Resource'}</Text></Pressable>{slug?<><Pressable style={[s.cta,s.doneStyle,finishing&&{opacity:.6}]} disabled={finishing||done} onPress={onFinish}><Text style={[s.ctaText,done&&{color:colors.deepTeal}]}>{done?'Completed ✓':finishing?'Saving...':'Mark Complete'}</Text></Pressable></>:null}</Shell>;
+  const title=resource?.title||fallbackTitle;
+  const savedId=slug||`resource-${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
+  const bodySections=parseResourceSections(resource?.body,resource?.subtitle);
+  const sections=bodySections.length?bodySections:fallbackSections.map(([heading,body])=>({heading,body}));
+
+  useEffect(()=>{
+    let active=true;
+    setDone(false);
+    setResource(null);
+
+    if(!slug){
+      setStatus('idle');
+      loadSavedContent().then((items)=>{if(active)setSaved(items.some((item)=>item.id===savedId||item.slug===savedId));}).catch(()=>undefined);
+      return()=>{active=false;};
+    }
+
+    setStatus('loading');
+    (async()=>{
+      try{
+        const loaded=await loadResourceBySlug(slug);
+        if(!active)return;
+        if(!loaded){
+          setStatus('error');
+          return;
+        }
+        setResource(loaded);
+        setStatus('loaded');
+        recordResourceView(slug);
+        const items=await loadSavedContent();
+        if(active)setSaved(items.some((item)=>item.id===savedId||item.slug===savedId));
+      }catch(e:any){
+        if(active)setStatus(e?.code==='payment_required'?'locked':'error');
+      }
+    })();
+
+    return()=>{active=false;};
+  },[slug,reloadKey]);
+
+  const onSave=async()=>{
+    if(saving||status==='loading'||status==='error'||status==='locked')return;
+    setSaving(true);
+    try{
+      if(saved){
+        await unsaveContent(savedId);
+        setSaved(false);
+        Alert.alert('Removed','This resource was removed from your saved content.');
+      }else{
+        await saveContent(savedId,{title,subtitle:resource?.subtitle||'Guide',route:'ResourceDetail',type:'resource'});
+        setSaved(true);
+        Alert.alert('Saved','This resource was added to your saved content.');
+      }
+    }catch(e:any){
+      Alert.alert(saved?'Could not remove':'Could not save',e?.message||'Please try again.');
+    }finally{
+      setSaving(false);
+    }
+  };
+
+  const onFinish=async()=>{
+    if(!slug||finishing||done)return;
+    setFinishing(true);
+    try{
+      await completeResource(slug);
+      setDone(true);
+      Alert.alert('Nice work','Marked as complete. Find it under My Resources > Completed.');
+    }catch(e:any){
+      Alert.alert('Could not update',e?.message||'Please sign in and try again.');
+    }finally{
+      setFinishing(false);
+    }
+  };
+
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>RESOURCE</Text>
+    {status==='loading'?<>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      <View style={s.loadingRow}>
+        <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this resource"/>
+        <Text style={s.hint}>Loading this resource…</Text>
+      </View>
+    </>:status==='error'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load this resource.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again, or go back to the library.</Text>
+      <Pressable onPress={()=>setReloadKey((key)=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load this resource" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
+        <Text style={s.retryText}>Try again</Text>
+      </Pressable>
+    </View>:status==='locked'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>This resource needs a membership.</Text>
+      <Text style={s.stateCopy}>Premium resources are included with an active True Diet membership. Go back to the library to continue with free guides.</Text>
+      <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to the resource library" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
+        <Text style={s.retryText}>Back to library</Text>
+      </Pressable>
+    </View>:<>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      {resource?.category?<Text style={s.meta}>{resource.category}</Text>:null}
+      <Text style={s.copy}>{resource?.subtitle||fallbackCopy}</Text>
+      <View style={s.callout}>
+        <Text style={s.calloutLabel}>HOW TO USE THIS</Text>
+        <Text style={s.calloutText}>Read a section at a time. Notice what feels realistic for your life, and start there — small, steady steps are easier to keep.</Text>
+      </View>
+      {sections.map((item,index)=>
+        <View key={`${item.heading}-${index}`} style={s.section}>
+          <Text style={s.sectionTitle} accessibilityRole="header">{item.heading}</Text>
+          <Text style={s.sectionText}>{item.body}</Text>
+        </View>
+      )}
+      <Pressable
+        style={({pressed})=>[s.cta,saved&&s.doneStyle,saving&&{opacity:0.6},pressed&&!saving&&s.pressed]}
+        disabled={saving}
+        onPress={onSave}
+        accessibilityRole="button"
+        accessibilityLabel={saving?'Updating saved resource':saved?'Remove saved resource':'Save Resource'}
+        accessibilityState={{disabled:saving,selected:saved}}
+      >
+        <Text style={[s.ctaText,saved&&{color:colors.deepTeal}]}>{saving?'Saving…':saved?'Saved ✓':'Save Resource'}</Text>
+      </Pressable>
+      {slug&&status==='loaded'?<Pressable
+        style={({pressed})=>[s.cta,s.doneStyle,(finishing||done)&&{opacity:0.6},pressed&&!finishing&&!done&&s.pressed]}
+        disabled={finishing||done}
+        onPress={onFinish}
+        accessibilityRole="button"
+        accessibilityLabel={done?'Resource completed':finishing?'Marking resource complete':'Mark Complete'}
+        accessibilityState={{disabled:finishing||done,selected:done}}
+      >
+        <Text style={[s.ctaText,done&&{color:colors.deepTeal}]}>{done?'Completed ✓':finishing?'Saving…':'Mark Complete'}</Text>
+      </Pressable>:null}
+    </>}
+  </Shell>;
 }
 
 export function ResourceSearchScreen({navigation}:any){
@@ -231,4 +363,4 @@ export function PodcastDetailScreen({navigation,route}:any){
   return <Shell navigation={navigation}><Text style={s.eyebrow}>PODCAST EPISODE</Text><Text style={s.title}>{title}</Text><Text style={s.meta}>{meta}</Text><View style={s.callout}><Text style={s.calloutLabel}>EPISODE NOTES</Text><Text style={s.calloutText}>A calm, practical conversation about how nutrition information reaches us, why simple messages spread, and how to think about food with more context.</Text></View>{[['Key takeaways','Nutrition claims are easier to repeat than to verify. Look for the broader evidence, not a single headline.'],['Related resources','Pair this episode with the Myths & Misinformation topic in the Learn library.'],['Listen','Open the episode link below to listen on its published platform.']].map(([h,b])=><View key={h} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>)}<Pressable style={s.cta} onPress={openListen}><Text style={s.ctaText}>Open Listen Link</Text></Pressable></Shell>;
 }
 
-const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'}});
+const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'}});
