@@ -272,6 +272,9 @@ export function VoiceFoodLogScreen({navigation}:any){
   const [error,setError]=useState('');
   const [elapsed,setElapsed]=useState(0);
   const supported=isSpeechSupported();
+  const startingRef=useRef(false);
+  const stoppingRef=useRef(false);
+  const savingRef=useRef(false);
 
   useEffect(()=>{
     let active=true;
@@ -286,10 +289,12 @@ export function VoiceFoodLogScreen({navigation}:any){
   },[status]);
 
   const handleStart=async()=>{
+    if(startingRef.current||stoppingRef.current)return;
     if(!supported){
       setError('Microphone recording is not available on this device. You can type your meal below.');
       return;
     }
+    startingRef.current=true;
     setError('');
     setElapsed(0);
     try{
@@ -298,7 +303,7 @@ export function VoiceFoodLogScreen({navigation}:any){
     }catch(e:any){
       setError(e?.message||'Could not start recording. Check microphone permissions.');
       setStatus('idle');
-    }
+    }finally{startingRef.current=false;}
   };
 
   const handlePauseResume=async()=>{
@@ -322,6 +327,9 @@ export function VoiceFoodLogScreen({navigation}:any){
   };
 
   const handleStop=async()=>{
+    // A fast second tap must not stop/transcribe an already-finished recording.
+    if(stoppingRef.current)return;
+    stoppingRef.current=true;
     setError('');
     setStatus('transcribing');
     try{
@@ -333,7 +341,7 @@ export function VoiceFoodLogScreen({navigation}:any){
     }catch(e:any){
       setError(e?.message||'Could not transcribe your recording. Try again or edit the text below.');
       setStatus('idle');
-    }
+    }finally{stoppingRef.current=false;}
   };
 
   const reparseTranscript=async()=>{
@@ -368,17 +376,32 @@ export function VoiceFoodLogScreen({navigation}:any){
     setNewItemText('');
   };
 
+  const validItems=items.filter(it=>it.name.trim().length>0);
+  const canSave=(validItems.length>0||transcript.trim().length>0)&&!saving;
+
   const save=async()=>{
-    const finalDescription=items.length>0
-      ? items.map(it=>`${it.quantity&&it.quantity!=='1'?`${it.quantity} ${it.unit} `:''}${it.name}`.trim()).join(', ')
+    const finalDescription=validItems.length>0
+      ? validItems.map(it=>{
+          const qty=it.quantity.trim();
+          const unit=it.unit.trim();
+          const prefix=qty&&(qty!=='1'||(unit&&unit!=='serving'))?`${qty} ${unit||'serving'} `:'';
+          return `${prefix}${it.name.trim()}`.trim();
+        }).join(', ')
       : transcript.trim();
-    if(!finalDescription||saving)return;
+    if(!finalDescription){
+      setError('Add a food item or describe your meal before saving.');
+      return;
+    }
+    // The ref stops a second tap that lands before React re-renders the
+    // disabled button, so a meal can never be saved twice.
+    if(savingRef.current)return;
+    savingRef.current=true;
     setSaving(true);setError('');
     try{
-      const totalCals=items.reduce((sum,it)=>sum+(it.calories||0),0);
-      const totalProt=items.reduce((sum,it)=>sum+(it.protein||0),0);
-      const totalCarbs=items.reduce((sum,it)=>sum+(it.carbs||0),0);
-      const totalFat=items.reduce((sum,it)=>sum+(it.fat||0),0);
+      const totalCals=validItems.reduce((sum,it)=>sum+(it.calories||0),0);
+      const totalProt=validItems.reduce((sum,it)=>sum+(it.protein||0),0);
+      const totalCarbs=validItems.reduce((sum,it)=>sum+(it.carbs||0),0);
+      const totalFat=validItems.reduce((sum,it)=>sum+(it.fat||0),0);
       const macroNote=totalCals>0?`Estimated reference nutrition: ${totalCals} kcal (${totalProt.toFixed(0)}g protein, ${totalCarbs.toFixed(0)}g carbs, ${totalFat.toFixed(0)}g fat)`:undefined;
       await addMeal({mealType,description:finalDescription,notes:macroNote,source:'voice'});
       Alert.alert('Saved to Food Diary',`Your ${mealType} entry was saved to your Food Diary.`);
@@ -388,42 +411,55 @@ export function VoiceFoodLogScreen({navigation}:any){
       navigation.goBack();
     }catch(e:any){
       setError(e?.message||'Could not save your food diary entry. Please try again.');
-    }finally{setSaving(false);}
+    }finally{savingRef.current=false;setSaving(false);}
   };
 
   const deleteHistoryItem=async(id:string)=>{
-    try{
-      await removeVoiceTranscription(id);
-      setHistory(prev=>prev.filter(h=>h.id!==id));
-    }catch(e:any){
-      // Tell the member the row is still there instead of removing it locally
-      // while it remains on the server.
-      Alert.alert('Could not delete',e?.message||'Please try again.');
-    }
+    Alert.alert('Delete voice log','Remove this voice entry from your Food Diary?',[
+      {text:'Keep',style:'cancel'},
+      {text:'Delete',style:'destructive',onPress:async()=>{
+        try{
+          await removeVoiceTranscription(id);
+          setHistory(prev=>prev.filter(h=>h.id!==id));
+        }catch(e:any){
+          // Tell the member the row is still there instead of removing it locally
+          // while it remains on the server.
+          Alert.alert('Could not delete',e?.message||'Please try again.');
+        }
+      }},
+    ]);
   };
 
   const mealOptions:[MealType,string][]=[['breakfast','Breakfast'],['lunch','Lunch'],['dinner','Dinner'],['snack','Snack']];
   const langOptions:[typeof language,string][]=[['en','English'],['es','Español'],['fr','Français'],['de','Deutsch'],['auto','Auto']];
-  const micLabel=status==='recording'?'Tap to finish & transcribe':status==='paused'?'Recording paused':status==='transcribing'?'Transcribing your audio…':'Tap microphone to start recording';
+  const micLabel=status==='recording'||status==='paused'?'Tap to finish & transcribe':status==='transcribing'?'Transcribing your audio…':'Tap microphone to start recording';
 
   return <Shell navigation={navigation}>
     <Text style={s.eyebrow}>VOICE FOOD LOG</Text>
-    <Text style={s.title}>Tell us about your meal.</Text>
+    <Text style={s.title} accessibilityRole="header">Tell us about your meal.</Text>
     <Text style={s.copy}>Speak naturally (e.g., “I had two boiled eggs, two slices of whole wheat toast and one cup of milk for breakfast”). Review and edit before saving to your Food Diary.</Text>
 
     <Text style={[s.label,{marginTop:16,marginBottom:8}]}>Language</Text>
     <View style={s.chips}>
       {langOptions.map(([code,label])=>(
-        <Pressable key={code} onPress={()=>setLanguage(code)} style={[s.slot,language===code&&s.slotActive]}>
+        <Pressable
+          key={code}
+          onPress={()=>setLanguage(code)}
+          style={[s.slot,language===code&&s.slotActive]}
+          accessibilityRole="button"
+          accessibilityLabel={`Language: ${label}`}
+          accessibilityState={{selected:language===code}}
+        >
           <Text style={[s.slotText,language===code&&s.slotTextActive]}>{label}</Text>
         </Pressable>
       ))}
     </View>
 
-    <View style={[s.recordTouch,status==='transcribing'&&s.disabled]}>
+    <View style={[s.recordTouch,status==='transcribing'&&{opacity:0.6}]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={micLabel}
+        accessibilityState={{disabled:status==='transcribing',busy:status==='transcribing'}}
         disabled={status==='transcribing'}
         onPress={()=>{if(status==='recording'||status==='paused'){void handleStop();}else{void handleStart();}}}
         style={{alignItems:'center'}}
@@ -440,11 +476,21 @@ export function VoiceFoodLogScreen({navigation}:any){
         <View style={{alignItems:'center',marginTop:10,gap:10}}>
           <Text style={s.recTimer}>● {Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,'0')} {status==='paused'?'(Paused)':'recording'}</Text>
           <View style={{flexDirection:'row',gap:10}}>
-            <Pressable onPress={handlePauseResume} style={[s.slot,{paddingHorizontal:14,paddingVertical:8}]}>
+            <Pressable
+              onPress={handlePauseResume}
+              style={[s.slot,{paddingHorizontal:14,paddingVertical:8}]}
+              accessibilityRole="button"
+              accessibilityLabel={status==='recording'?'Pause recording':'Resume recording'}
+            >
               {status==='recording'?<Pause size={15} color={colors.deepTeal}/>:<Play size={15} color={colors.deepTeal}/>}
               <Text style={s.slotText}>{status==='recording'?'Pause':'Resume'}</Text>
             </Pressable>
-            <Pressable onPress={handleCancelRecording} style={[s.slot,{paddingHorizontal:14,paddingVertical:8,borderColor:colors.red}]}>
+            <Pressable
+              onPress={handleCancelRecording}
+              style={[s.slot,{paddingHorizontal:14,paddingVertical:8,borderColor:colors.red}]}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel recording"
+            >
               <X size={15} color={colors.red}/>
               <Text style={[s.slotText,{color:colors.red}]}>Cancel</Text>
             </Pressable>
@@ -456,7 +502,14 @@ export function VoiceFoodLogScreen({navigation}:any){
     <Text style={[s.label,{marginTop:18,marginBottom:8}]}>Select Meal Type</Text>
     <View style={s.chips}>
       {mealOptions.map(([key,label])=>(
-        <Pressable key={key} onPress={()=>setMealType(key)} style={[s.slot,mealType===key&&s.slotActive]}>
+        <Pressable
+          key={key}
+          onPress={()=>setMealType(key)}
+          style={[s.slot,mealType===key&&s.slotActive]}
+          accessibilityRole="button"
+          accessibilityLabel={`Meal type: ${label}`}
+          accessibilityState={{selected:mealType===key}}
+        >
           <Text style={[s.slotText,mealType===key&&s.slotTextActive]}>{label}</Text>
         </Pressable>
       ))}
@@ -466,7 +519,12 @@ export function VoiceFoodLogScreen({navigation}:any){
       <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
         <Text style={[s.transcriptLabel,{flex:1,minWidth:0,marginRight:8}]}>TRANSCRIPTION REVIEW (EDITABLE)</Text>
         {transcript.trim().length>0?(
-          <Pressable onPress={reparseTranscript} hitSlop={8} style={{flexShrink:0}}>
+          <Pressable
+            onPress={reparseTranscript}
+            style={{flexShrink:0,minHeight:44,justifyContent:'center'}}
+            accessibilityRole="button"
+            accessibilityLabel="Analyze food items from transcript"
+          >
             <Text style={{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal}}>Analyze Items →</Text>
           </Pressable>
         ):null}
@@ -477,19 +535,21 @@ export function VoiceFoodLogScreen({navigation}:any){
         multiline
         placeholder="Speak above or type what you ate here — then review recognized items before saving."
         placeholderTextColor={colors.muted}
+        accessibilityLabel="Meal transcription, editable"
         style={[s.transcriptText,{minHeight:74,padding:0}]}
       />
     </View>
 
     {items.length>0?(
       <View style={{marginTop:18,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:16,backgroundColor:colors.surface,gap:10}}>
-        <Text style={s.transcriptLabel}>PROPOSED FOOD ITEMS (CONFIRM OR EDIT)</Text>
+        <Text style={s.transcriptLabel} accessibilityRole="header">PROPOSED FOOD ITEMS (CONFIRM OR EDIT)</Text>
         {items.map((it)=>(
           <View key={it.id} style={{borderBottomWidth:1,borderBottomColor:colors.border,paddingBottom:10,gap:6}}>
             <TextInput
               value={it.name}
               onChangeText={(v)=>updateItem(it.id,{name:v,uncertain:false})}
               placeholder="Food item"
+              accessibilityLabel="Food item name"
               style={{width:'100%',minHeight:38,borderWidth:1,borderColor:colors.border,borderRadius:10,paddingHorizontal:10,paddingVertical:8,fontSize:13,fontWeight:'600',color:colors.text,backgroundColor:colors.background}}
             />
             <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -497,21 +557,28 @@ export function VoiceFoodLogScreen({navigation}:any){
                 value={it.quantity}
                 onChangeText={(v)=>updateItem(it.id,{quantity:v})}
                 placeholder="Qty"
+                accessibilityLabel="Quantity"
                 style={{width:64,minHeight:38,borderWidth:1,borderColor:colors.border,borderRadius:10,paddingHorizontal:8,paddingVertical:8,fontSize:13,color:colors.text,backgroundColor:colors.background}}
               />
               <TextInput
                 value={it.unit}
                 onChangeText={(v)=>updateItem(it.id,{unit:v})}
                 placeholder="Unit"
+                accessibilityLabel="Serving unit"
                 style={{flex:1,minWidth:0,minHeight:38,borderWidth:1,borderColor:colors.border,borderRadius:10,paddingHorizontal:8,paddingVertical:8,fontSize:13,color:colors.text,backgroundColor:colors.background}}
               />
-              <Pressable onPress={()=>removeItem(it.id)} hitSlop={8} accessibilityLabel={`Remove ${it.name}`}>
+              <Pressable
+                onPress={()=>removeItem(it.id)}
+                style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${it.name||'food item'}`}
+              >
                 <Trash2 size={17} color={colors.red}/>
               </Pressable>
             </View>
             {it.calories!=null?(
               <Text style={{fontFamily:'Roboto',fontSize:11.5,color:colors.green}}>
-                Reference nutrition: {it.calories} kcal · {it.protein}g protein · {it.carbs}g carbs · {it.fat}g fat
+                Reference nutrition: {[it.calories!=null&&`${it.calories} kcal`,it.protein!=null&&`${it.protein}g protein`,it.carbs!=null&&`${it.carbs}g carbs`,it.fat!=null&&`${it.fat}g fat`].filter(Boolean).join(' · ')}
               </Text>
             ):(
               <Text style={{fontFamily:'Roboto',fontSize:11.5,color:colors.orange}}>
@@ -528,9 +595,15 @@ export function VoiceFoodLogScreen({navigation}:any){
             placeholder="Add missing item (e.g. 1 cup berries)"
             placeholderTextColor={colors.muted}
             onSubmitEditing={addManualItem}
-            style={{flex:1,minHeight:42,paddingVertical:8,borderWidth:1,borderColor:colors.border,borderRadius:10,paddingHorizontal:12,fontSize:13,color:colors.text}}
+            accessibilityLabel="Add a missing food item"
+            style={{flex:1,minHeight:44,paddingVertical:8,borderWidth:1,borderColor:colors.border,borderRadius:10,paddingHorizontal:12,fontSize:13,color:colors.text}}
           />
-          <Pressable onPress={addManualItem} style={{width:42,height:42,borderRadius:10,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'}}>
+          <Pressable
+            onPress={addManualItem}
+            style={{width:44,height:44,borderRadius:10,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'}}
+            accessibilityRole="button"
+            accessibilityLabel="Add food item"
+          >
             <Plus size={18} color="#fff"/>
           </Pressable>
         </View>
@@ -542,19 +615,31 @@ export function VoiceFoodLogScreen({navigation}:any){
       <Text style={s.apiCopy}>Audio is transcribed on the True Diet backend. Nothing is added to your Food Diary until you review and confirm the recognized items.</Text>
     </View>
 
-    {error?<Text style={[s.desc,{color:'#B91C1C',marginTop:10}]}>{error}</Text>:null}
+    {error?<Text style={[s.desc,{color:colors.red,marginTop:10}]} accessibilityRole="alert">{error}</Text>:null}
 
-    <Pressable style={[s.primary,(!transcript.trim()&&items.length===0||saving)&&s.disabled]} disabled={(!transcript.trim()&&items.length===0)||saving} onPress={save}>
+    <Pressable
+      style={[s.primary,!canSave&&s.disabled]}
+      disabled={!canSave}
+      onPress={save}
+      accessibilityRole="button"
+      accessibilityLabel={saving?'Saving to Food Diary':'Confirm & Save to Food Diary'}
+      accessibilityState={{disabled:!canSave,busy:saving}}
+    >
       <Text style={s.primaryText}>{saving?'Saving to Food Diary…':'Confirm & Save to Food Diary'}</Text>
     </Pressable>
 
     {history.length>0?(
       <View style={{marginTop:26}}>
-        <Text style={s.section}>Recent Voice Food Logs</Text>
+        <Text style={s.section} accessibilityRole="header">Recent Voice Food Logs</Text>
         {history.slice(0,5).map((h)=>(
           <View key={h.id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:10,borderBottomWidth:1,borderBottomColor:colors.border}}>
             <Text style={{flex:1,fontFamily:'Roboto',fontSize:13,color:colors.text,marginRight:10}}>{h.text}</Text>
-            <Pressable onPress={()=>deleteHistoryItem(h.id)} hitSlop={8}>
+            <Pressable
+              onPress={()=>deleteHistoryItem(h.id)}
+              style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}
+              accessibilityRole="button"
+              accessibilityLabel="Delete voice log entry"
+            >
               <Trash2 size={16} color={colors.red}/>
             </Pressable>
           </View>

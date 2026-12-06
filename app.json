@@ -31,7 +31,7 @@
     "ios": {
       "buildNumber": "1",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "True Diet uses your microphone for video nutrition consultations and when you choose to record a voice meal note. Voice notes are transcribed on your device and never uploaded.",
+        "NSMicrophoneUsageDescription": "True Diet uses your microphone for video nutrition consultations and when you choose to record a voice meal note. Voice notes are sent securely to True Diet for transcription into your food diary.",
         "NSCameraUsageDescription": "True Diet uses your camera so you can join video nutrition consultations with your dietitian.",
         "ITSAppUsesNonExemptEncryption": false
       },
