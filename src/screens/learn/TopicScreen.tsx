@@ -61,7 +61,7 @@ export default function TopicScreen({ navigation, route }: any) {
         {loading ? (
           <View style={s.state}>
             <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading topic articles" />
-            <Text style={s.stateText}>Loading articlesâ€¦</Text>
+            <Text style={s.stateText}>Loading articles…</Text>
           </View>
         ) : loadError ? (
           <View style={[s.empty, s.state]}>

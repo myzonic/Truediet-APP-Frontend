@@ -103,7 +103,7 @@ export default function ArticleScreen({ navigation, route }: any) {
       } else {
         await saveContent(savedId, {
           title: article.title,
-          subtitle: `${topicTitle} Â· ${article.readTime} read`,
+          subtitle: `${topicTitle} · ${article.readTime} read`,
           route: 'Article',
           type: 'article',
         });
@@ -122,7 +122,7 @@ export default function ArticleScreen({ navigation, route }: any) {
       <SafeAreaView style={s.safe}>
         <View style={s.loading}>
           <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading article" />
-          <Text style={s.loadingText}>Loading articleâ€¦</Text>
+          <Text style={s.loadingText}>Loading article…</Text>
         </View>
       </SafeAreaView>
     );

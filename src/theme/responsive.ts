@@ -93,5 +93,5 @@ export function useLayoutMetrics(): LayoutMetrics {
  */
 export function useResponsiveContentStyle(style?: StyleProp<ViewStyle>): StyleProp<ViewStyle> {
   const { contentWidth, horizontalPadding } = useLayoutMetrics();
-  return [style, { maxWidth: contentWidth, paddingHorizontal: horizontalPadding }];
+  return [style, { maxWidth: contentWidth, paddingHorizontal: horizontalPadding, alignSelf: 'center' }];
 }
