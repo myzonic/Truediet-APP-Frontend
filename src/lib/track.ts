@@ -332,26 +332,25 @@ export async function loadProgress(): Promise<Progress | null> {
 function buildLocalProgress(meals: MealLog[], checkins: HungerCheckin[]): Progress | null {
   const now = new Date();
   const todayKey = dayKey(now);
-  const inWeek = function (c: HungerCheckin): boolean {
-    const k = dayKey(new Date(c.createdAt));
-    return k === todayKey;
+  const weekStartKey = dayKey(weekStartFromNow(now, 6));
+  // "Week" means the last seven days, not everything ever stored.
+  const inWeek = function (iso: string): boolean {
+    const k = dayKey(new Date(iso));
+    return k >= weekStartKey && k <= todayKey;
   };
   const todayMeals = meals.filter(function (m): m is MealLog { return dayKey(new Date(m.loggedAt)) === todayKey; });
-  const todayCheckins = checkins.filter(inWeek).length;
-  const allWeekMeals = meals.length;
-  const allWeekCheckins = checkins.length;
+  const todayCheckins = checkins.filter(function (c): boolean { return dayKey(new Date(c.createdAt)) === todayKey; }).length;
+  const weekMeals = meals.filter(function (m): boolean { return inWeek(m.loggedAt); });
+  const weekCheckins = checkins.filter(function (c): boolean { return inWeek(c.createdAt); });
 
-  if (allWeekMeals === 0 && allWeekCheckins === 0) return null;
+  if (weekMeals.length === 0 && weekCheckins.length === 0) return null;
 
   const weekDays: { date: string; count: number }[] = [];
-  const weekStart = weekStartFromNow(now, 6);
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(weekStart);
-    d.setDate(weekStart.getDate() - i + 1);
-    const k = dayKey(d);
-    const count = meals.filter(function (m): m is MealLog { return dayKey(new Date(m.loggedAt)) === k; }).length +
-      checkins.filter(inWeek).length;
-    weekDays.unshift({ date: k, count });
+  for (let i = 6; i >= 0; i--) {
+    const k = dayKey(weekStartFromNow(now, i));
+    const count = weekMeals.filter(function (m): boolean { return dayKey(new Date(m.loggedAt)) === k; }).length +
+      weekCheckins.filter(function (c): boolean { return dayKey(new Date(c.createdAt)) === k; }).length;
+    weekDays.push({ date: k, count });
   }
 
   return {
@@ -361,8 +360,8 @@ function buildLocalProgress(meals: MealLog[], checkins: HungerCheckin[]): Progre
       checkins: todayCheckins,
     },
     week: {
-      meals: allWeekMeals,
-      checkins: allWeekCheckins,
+      meals: weekMeals.length,
+      checkins: weekCheckins.length,
       days: weekDays,
     },
   };
@@ -395,15 +394,19 @@ export async function loadDailyProgress(date?: string): Promise<DailyProgress> {
 }
 
 /** Water summary from backend or local storage */
-export async function loadWaterSummary(): Promise<{ dailyGoalMl: number; totalMl: number; remainingMl: number }> {
+export async function loadWaterSummary(date?: string): Promise<{ dailyGoalMl: number; totalMl: number; remainingMl: number }> {
   try {
-    const res = await apiFetch<{ dailyGoalMl: number; totalMl: number }>('/api/water-summary', {
+    const query = date ? `?date=${encodeURIComponent(date)}` : '';
+    const res = await apiFetch<{ dailyGoalMl: number; totalMl: number }>(`/api/water-summary${query}`, {
       method: 'GET',
     });
     const goal = res?.dailyGoalMl ?? 2000;
     const total = res?.totalMl ?? 0;
     return { dailyGoalMl: goal, totalMl: total, remainingMl: goal - total };
-  } catch {
+  } catch (error) {
+    // Local storage only keeps today's running total. For another day an
+    // offline answer would be wrong, so let the screen report the failure.
+    if (date && date !== dayKey(new Date())) throw error;
     const goalVal = await readLocalSingle<number>('truediet.water_goal_ml');
     const totalVal = await readLocalSingle<number>('truediet.water.v1');
     const goal = goalVal ?? 2000;
@@ -424,27 +427,19 @@ async function loadLatestWeight(): Promise<WeightEntry | null> {
 }
 
 /** Add a water entry */
-export async function addWater(amountMl: number): Promise<WeightEntry | null> {
+export async function addWater(amountMl: number): Promise<void> {
   try {
-    const res = await apiFetch<{ entry: WeightEntry }>('/api/water', {
+    await apiFetch('/api/water', {
       method: 'POST',
       body: { amountMl },
     });
-    return res?.entry ?? null;
   } catch (error) {
     if (!isOfflineError(error)) throw error;
-    const now = new Date().toISOString();
-    const entry: WeightEntry = {
-      id: localId(),
-      userId: 'local',
-      weight: String(amountMl),
-      recordedAt: now,
-      createdAt: now,
-    };
-    const items = await readLocal<WeightEntry>('truediet.weights.v1');
-    items.unshift(entry);
-    await writeLocal('truediet.weights.v1', items);
-    return entry;
+    // Offline keeps a running total for today. It must never be written to the
+    // weight history (the old fallback did, which corrupted weight entries).
+    const current = await readLocalSingle<number>('truediet.water.v1');
+    const total = (typeof current === 'number' ? current : 0) + amountMl;
+    await writeLocal('truediet.water.v1', [total]);
   }
 }
 
@@ -457,12 +452,9 @@ export async function editWaterEntry(id: string, amountMl: number): Promise<void
     });
   } catch (error) {
     if (!isOfflineError(error)) throw error;
-    const items = await readLocal<WeightEntry>('truediet.weights.v1');
-    const found = items.find(function (w): w is WeightEntry { return w.id === id; });
-    if (found) {
-      found.weight = String(amountMl);
-    }
-    await writeLocal('truediet.weights.v1', items);
+    // Individual water entries are not stored offline, only today's total, so
+    // there is nothing correct to edit locally.
+    throw new Error('Water entries can only be edited when you are online.');
   }
 }
 
@@ -472,8 +464,7 @@ export async function deleteWaterEntry(id: string): Promise<void> {
     await apiFetch(`/api/water/${encodeURIComponent(id)}`, { method: 'DELETE' });
   } catch (error) {
     if (!isOfflineError(error)) throw error;
-    const items = await readLocal<WeightEntry>('truediet.weights.v1');
-    await writeLocal('truediet.weights.v1', items.filter(function (w): w is WeightEntry { return w.id !== id; }));
+    throw new Error('Water entries can only be removed when you are online.');
   }
 }
 

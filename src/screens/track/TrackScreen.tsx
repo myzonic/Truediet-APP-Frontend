@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -24,9 +24,11 @@ import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import {
   addWater,
+  loadCheckins,
   loadMeals,
   loadProgress,
   loadWaterSummary,
+  HungerCheckin,
   MealLog,
   MealType,
   Progress,
@@ -53,6 +55,7 @@ export default function TrackScreen({ navigation }: any) {
   const { gridItemWidth, gutter } = useLayoutMetrics();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [meals, setMeals] = useState<MealLog[]>([]);
+  const [checkins, setCheckins] = useState<HungerCheckin[]>([]);
   const [water, setWater] = useState<{ dailyGoalMl: number; totalMl: number }>({
     dailyGoalMl: 2000,
     totalMl: 0,
@@ -63,6 +66,13 @@ export default function TrackScreen({ navigation }: any) {
   const [editType, setEditType] = useState<MealType>('breakfast');
   const [savingEdit, setSavingEdit] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  // The day whose data is actually on screen. While it does not match the
+  // selected day, the screen shows a loading state instead of the previous
+  // day's numbers.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [addingWater, setAddingWater] = useState(false);
+  const addingWaterRef = useRef(false);
+  const refreshSeq = useRef(0);
 
   const selectedDate = (() => {
     const d = new Date();
@@ -71,15 +81,21 @@ export default function TrackScreen({ navigation }: any) {
   })();
   const selectedKey = formatDateKey(selectedDate);
   const isToday = dayOffset === 0;
+  const dayReady = loadedKey === selectedKey;
 
   const refresh = useCallback(async () => {
+    const seq = ++refreshSeq.current;
     // allSettled so one failed call does not hide the others, and so a failure
     // can be reported instead of silently rendering empty stats.
-    const [p, m, w] = await Promise.allSettled([
+    const [p, m, w, c] = await Promise.allSettled([
       loadProgress(),
       loadMeals(selectedKey),
-      loadWaterSummary(),
+      loadWaterSummary(selectedKey),
+      loadCheckins(),
     ]);
+    // A slower response for an earlier day must not overwrite the day the
+    // member is looking at now.
+    if (seq !== refreshSeq.current) return;
     setProgress(p.status === 'fulfilled' ? p.value : null);
     setMeals(m.status === 'fulfilled' ? m.value : []);
     setWater(
@@ -87,7 +103,9 @@ export default function TrackScreen({ navigation }: any) {
         ? { dailyGoalMl: w.value.dailyGoalMl, totalMl: w.value.totalMl }
         : { dailyGoalMl: 2000, totalMl: 0 }
     );
-    setLoadFailed([p, m, w].some((r) => r.status === 'rejected'));
+    setCheckins(c.status === 'fulfilled' ? c.value : []);
+    setLoadFailed([p, m, w, c].some((r) => r.status === 'rejected'));
+    setLoadedKey(selectedKey);
   }, [selectedKey]);
 
   useFocusEffect(
@@ -107,11 +125,11 @@ export default function TrackScreen({ navigation }: any) {
     ] as [MealType, string, string, boolean];
   });
 
-  const todayProgress = progress?.today;
+  const dayCheckins = checkins.filter((c) => formatDateKey(new Date(c.createdAt)) === selectedKey).length;
   const stats: [string, string][] = [
-    [String(isToday ? todayProgress?.meals ?? meals.length : meals.length), 'Meals'],
-    [String(todayProgress?.checkins ?? 0), 'Check-ins'],
-    [String(water.totalMl) + ' ml', 'Water today'],
+    [dayReady ? String(meals.length) : '…', 'Meals'],
+    [dayReady ? String(dayCheckins) : '…', 'Check-ins'],
+    [dayReady ? String(water.totalMl) + ' ml' : '…', isToday ? 'Water today' : 'Water'],
     [String(progress?.week.meals ?? 0), 'Meals / wk'],
   ];
 
@@ -159,11 +177,19 @@ export default function TrackScreen({ navigation }: any) {
   };
 
   const quickWater = async (ml: number) => {
+    // The ref blocks a second tap that lands before React re-renders the
+    // disabled pill, so one tap can never send two requests.
+    if (addingWaterRef.current) return;
+    addingWaterRef.current = true;
+    setAddingWater(true);
     try {
       await addWater(ml);
       await refresh();
     } catch (e: any) {
       Alert.alert('Could not log water', e?.message || 'Please try again.');
+    } finally {
+      addingWaterRef.current = false;
+      setAddingWater(false);
     }
   };
 
@@ -177,14 +203,30 @@ export default function TrackScreen({ navigation }: any) {
           Notice patterns in your eating, hydration, hunger, and energy without turning nutrition into a numbers game.
         </Text>
         {loadFailed ? (
-          <Text style={s.loadError}>
-            Some of your tracking data could not be loaded. Switch to another day and back to try again.
-          </Text>
+          <View style={s.loadErrorCard}>
+            <Text style={s.loadError}>
+              Some of your tracking data could not be loaded.
+            </Text>
+            <Pressable
+              onPress={() => void refresh()}
+              style={({ pressed }) => [s.retry, pressed && s.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Try loading your tracking data again"
+            >
+              <Text style={s.retryText}>Try again</Text>
+            </Pressable>
+          </View>
         ) : null}
 
         {/* Day selector for Meal History */}
         <View style={s.dateRow}>
-          <Pressable style={s.dayNavBtn} onPress={() => setDayOffset((d) => d - 1)} hitSlop={8} accessibilityLabel="Previous day">
+          <Pressable
+            style={({ pressed }) => [s.dayNavBtn, pressed && s.pressed]}
+            onPress={() => setDayOffset((d) => d - 1)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Previous day"
+          >
             <ChevronLeft size={20} color={colors.deepTeal} />
           </Pressable>
           <View style={{ alignItems: 'center', flex: 1, minWidth: 0, paddingHorizontal: 8 }}>
@@ -196,11 +238,13 @@ export default function TrackScreen({ navigation }: any) {
             <Text style={s.small} numberOfLines={1}>{selectedKey} · Food Diary</Text>
           </View>
           <Pressable
-            style={[s.dayNavBtn, isToday && { opacity: 0.35 }]}
+            style={({ pressed }) => [s.dayNavBtn, isToday && { opacity: 0.35 }, pressed && !isToday && s.pressed]}
             disabled={isToday}
             onPress={() => setDayOffset((d) => Math.min(0, d + 1))}
             hitSlop={8}
+            accessibilityRole="button"
             accessibilityLabel="Next day"
+            accessibilityState={{ disabled: isToday }}
           >
             <ChevronRight size={20} color={colors.deepTeal} />
           </Pressable>
@@ -216,13 +260,22 @@ export default function TrackScreen({ navigation }: any) {
         </View>
 
         <View style={s.primaryRow}>
-          <Pressable style={[s.primary, { flex: 1 }]} onPress={() => navigation.navigate('MealLog')}>
+          <Pressable
+            style={({ pressed }) => [s.primary, { flex: 1 }, pressed && s.pressed]}
+            onPress={() => navigation.navigate('MealLog')}
+            accessibilityRole="button"
+            accessibilityLabel="Log a Meal"
+            accessibilityHint="Opens the food diary to add what you ate"
+          >
             <Plus size={19} color="#fff" />
             <Text style={s.primaryText}>Log a Meal</Text>
           </Pressable>
           <Pressable
-            style={[s.primary, { flex: 1, backgroundColor: colors.green }]}
+            style={({ pressed }) => [s.primary, { flex: 1, backgroundColor: colors.green }, pressed && s.pressed]}
             onPress={() => navigation.navigate('VoiceFoodLog')}
+            accessibilityRole="button"
+            accessibilityLabel="Voice Log"
+            accessibilityHint="Speak your meal instead of typing it"
           >
             <Mic size={19} color="#fff" />
             <Text style={s.primaryText}>Voice Log</Text>
@@ -230,34 +283,56 @@ export default function TrackScreen({ navigation }: any) {
         </View>
 
         {/* Water Tracking */}
-        <Text style={s.section}>Hydration Tracking</Text>
+        <Text style={s.section} accessibilityRole="header">Hydration Tracking</Text>
         <View style={s.waterCard}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
               <Droplet size={20} color={colors.deepTeal} />
               <Text style={[s.rowTitle, { flexShrink: 1 }]}>
-                {water.totalMl} / {water.dailyGoalMl} ml
+                {dayReady ? `${water.totalMl} / ${water.dailyGoalMl} ml` : '… / … ml'}
               </Text>
             </View>
-            <Text style={[s.small, { flexShrink: 1, textAlign: 'right' }]}>{waterPct}% of daily goal</Text>
+            {dayReady ? (
+              <Text style={[s.small, { flexShrink: 1, textAlign: 'right' }]}>{waterPct}% of daily goal</Text>
+            ) : null}
           </View>
-          <View style={s.waterBarTrack}>
-            <View style={[s.waterBarFill, { width: `${waterPct}%` }]} />
+          <View
+            style={s.waterBarTrack}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Hydration progress"
+            accessibilityValue={{ min: 0, max: 100, now: dayReady ? waterPct : 0 }}
+          >
+            <View style={[s.waterBarFill, { width: `${dayReady ? waterPct : 0}%` }]} />
           </View>
           <PillGroup style={{ marginTop: 12 }}>
             {[250, 500, 750].map((ml) => (
-              <Pill key={ml} label={`+ ${ml} ml`} tone="teal" onPress={() => quickWater(ml)} />
+              <Pill
+                key={ml}
+                label={`+ ${ml} ml`}
+                tone="teal"
+                disabled={!dayReady || !isToday || addingWater}
+                onPress={() => quickWater(ml)}
+              />
             ))}
           </PillGroup>
+          {!isToday ? <Text style={s.small}>Switch back to Today to add water.</Text> : null}
         </View>
 
-        <Text style={s.section}>Daily Meal Pattern</Text>
+        <Text style={s.section} accessibilityRole="header">Daily Meal Pattern</Text>
         <View style={s.timeline}>
-          {rows.map(([type, meal, detail, done]) => (
+          {!dayReady ? (
+            <View style={s.loadingRow}>
+              <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading your day" />
+              <Text style={s.small}>Loading your day…</Text>
+            </View>
+          ) : rows.map(([type, meal, detail, done]) => (
             <Pressable
-              style={s.row}
+              style={({ pressed }) => [s.row, pressed && s.pressed]}
               key={type}
               onPress={() => navigation.navigate('MealLog', { mealType: type })}
+              accessibilityRole="button"
+              accessibilityLabel={`${meal}: ${detail}`}
+              accessibilityHint="Opens the food diary to add an entry"
             >
               <View style={[s.status, done && s.statusDone]}>
                 <Utensils size={16} color={done ? '#fff' : colors.muted} />
@@ -271,9 +346,9 @@ export default function TrackScreen({ navigation }: any) {
           ))}
         </View>
 
-        {meals.length > 0 ? (
+        {dayReady && meals.length > 0 ? (
           <>
-            <Text style={s.section}>Food Diary Entries ({meals.length})</Text>
+            <Text style={s.section} accessibilityRole="header">Food Diary Entries ({meals.length})</Text>
             <View style={s.timeline}>
               {meals.map((m) => {
                 const label = order.find((o) => o[0] === m.mealType)?.[1] || m.mealType;
@@ -293,10 +368,20 @@ export default function TrackScreen({ navigation }: any) {
                       <Text style={s.small}>{m.description}</Text>
                       {m.notes ? <Text style={[s.small, { color: colors.green }]}>{m.notes}</Text> : null}
                     </View>
-                    <Pressable onPress={() => startEdit(m)} hitSlop={8} style={{ marginRight: 10 }} accessibilityLabel="Edit meal">
+                    <Pressable
+                      onPress={() => startEdit(m)}
+                      style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${label} entry`}
+                    >
                       <Edit3 size={17} color={colors.deepTeal} />
                     </Pressable>
-                    <Pressable onPress={() => confirmRemove(m)} hitSlop={8} accessibilityLabel="Delete meal">
+                    <Pressable
+                      onPress={() => confirmRemove(m)}
+                      style={({ pressed }) => [s.iconBtn, pressed && s.pressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${label} entry`}
+                    >
                       <Trash2 size={17} color={colors.red} />
                     </Pressable>
                   </View>
@@ -308,7 +393,7 @@ export default function TrackScreen({ navigation }: any) {
 
         {editingMeal ? (
           <View style={s.editCard}>
-            <Text style={s.rowTitle}>Edit Food Entry</Text>
+            <Text style={s.rowTitle} accessibilityRole="header">Edit Food Entry</Text>
             <PillGroup style={{ marginVertical: 8 }}>
               {order.map(([type, label]) => (
                 <Pill
@@ -324,21 +409,32 @@ export default function TrackScreen({ navigation }: any) {
               onChangeText={setEditDesc}
               multiline
               placeholder="Food description"
+              accessibilityLabel="Food description"
               style={s.editInput}
             />
             <TextInput
               value={editNotes}
               onChangeText={setEditNotes}
               placeholder="Serving size / notes (optional)"
+              accessibilityLabel="Serving size or notes, optional"
               style={[s.editInput, { minHeight: 44, marginTop: 8 }]}
             />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <Pressable style={[s.primary, { flex: 1, marginTop: 0, minHeight: 46 }]} onPress={saveEdit} disabled={savingEdit}>
+              <Pressable
+                style={({ pressed }) => [s.primary, { flex: 1, marginTop: 0, minHeight: 46 }, (!editDesc.trim() || savingEdit) && { opacity: 0.5 }, pressed && s.pressed]}
+                onPress={saveEdit}
+                disabled={!editDesc.trim() || savingEdit}
+                accessibilityRole="button"
+                accessibilityLabel={savingEdit ? 'Saving changes' : 'Save Changes'}
+                accessibilityState={{ disabled: !editDesc.trim() || savingEdit }}
+              >
                 <Text style={s.primaryText}>{savingEdit ? 'Saving…' : 'Save Changes'}</Text>
               </Pressable>
               <Pressable
-                style={[s.cancelBtn, { minHeight: 46 }]}
+                style={({ pressed }) => [s.cancelBtn, { minHeight: 46 }, pressed && s.pressed]}
                 onPress={() => setEditingMeal(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel editing"
               >
                 <Text style={{ fontFamily: 'Roboto', fontWeight: '700', color: colors.textSecondary }}>Cancel</Text>
               </Pressable>
@@ -346,7 +442,7 @@ export default function TrackScreen({ navigation }: any) {
           </View>
         ) : null}
 
-        <Text style={s.section}>Check-Ins & Reports</Text>
+        <Text style={s.section} accessibilityRole="header">Check-Ins & Reports</Text>
         <Action
           icon={Mic}
           title="Voice Food Log"
@@ -382,7 +478,13 @@ function Action({
   onPress: () => void;
 }) {
   return (
-    <Pressable style={s.action} onPress={onPress}>
+    <Pressable
+      style={({ pressed }) => [s.action, pressed && s.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={text}
+    >
       <View style={s.actionIcon}>
         <Icon size={22} color={colors.deepTeal} />
       </View>
@@ -399,7 +501,30 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
   subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
-  loadError: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.red, marginTop: 10 },
+  loadError: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.red },
+  loadErrorCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginTop: 10,
+  },
+  retry: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginTop: 10,
+  },
+  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  pressed: { opacity: 0.85 },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 66 },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
   dateRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

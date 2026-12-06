@@ -45,13 +45,21 @@ export default function MealLogScreen({ navigation, route }: any) {
   const { contentWidth, horizontalPadding } = useLayoutMetrics();
 
   const canSave = food.trim().length > 0 && !saving;
+  const quantityValue = quantity.trim();
+  const quantityValid = /^\d*\.?\d+$/.test(quantityValue) && Number(quantityValue) > 0;
+  const effectiveQuantity = quantityValid ? Number(quantityValue) : 1;
+  const unitSuffix = effectiveQuantity !== 1 || unit !== 'serving';
 
   const filteredQuick = searchQuery.trim()
     ? QUICK_FOODS.filter((f) => f.name.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     : QUICK_FOODS.slice(0, 5);
 
   const pickQuickFood = (item: { name: string; unit: string; info: string }) => {
-    setFood((prev) => (prev ? `${prev}, ${item.name}` : item.name));
+    setFood((prev) => {
+      const parts = prev.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.includes(item.name)) return prev;
+      return prev ? `${prev}, ${item.name}` : item.name;
+    });
     setUnit(item.unit);
     if (!notes) setNotes(item.info);
   };
@@ -61,7 +69,7 @@ export default function MealLogScreen({ navigation, route }: any) {
     if (!raw || saving) return;
     setSaving(true);
     setError('');
-    const qtyPrefix = quantity.trim() && quantity.trim() !== '1' ? `${quantity.trim()} ${unit} — ` : '';
+    const qtyPrefix = quantityValid && unitSuffix ? `${quantityValue} ${unit} — ` : '';
     const description = `${qtyPrefix}${raw}`;
     try {
       await addMeal({
@@ -86,10 +94,16 @@ export default function MealLogScreen({ navigation, route }: any) {
             <ArrowLeft size={22} color={colors.text} />
           </Pressable>
           <Text style={s.eyebrow}>FOOD DIARY · ADD FOOD</Text>
-          <Text style={s.title}>What did you eat?</Text>
+          <Text style={s.title} accessibilityRole="header">What did you eat?</Text>
           <Text style={s.subtitle}>Record what you ate with serving details, or search common whole foods below.</Text>
 
-          <Pressable style={s.voiceShortcut} onPress={() => navigation.navigate('VoiceFoodLog')}>
+          <Pressable
+            style={({ pressed }) => [s.voiceShortcut, pressed && s.pressed]}
+            onPress={() => navigation.navigate('VoiceFoodLog')}
+            accessibilityRole="button"
+            accessibilityLabel="Use Voice Food Log"
+            accessibilityHint="Speak your meal instead of typing it"
+          >
             <Mic size={18} color={colors.deepTeal} />
             <Text style={s.voiceShortcutText}>Prefer to speak? Use Voice Food Log →</Text>
           </Pressable>
@@ -109,6 +123,7 @@ export default function MealLogScreen({ navigation, route }: any) {
               onChangeText={setSearchQuery}
               placeholder="Search foods (e.g. eggs, toast, salmon, oats)…"
               placeholderTextColor={colors.muted}
+              accessibilityLabel="Search quick foods"
               style={s.searchInput}
             />
           </View>
@@ -117,14 +132,19 @@ export default function MealLogScreen({ navigation, route }: any) {
               <Pill key={item.name} label={`+ ${item.name}`} tone="green" onPress={() => pickQuickFood(item)} />
             ))}
           </PillGroup>
+          {searchQuery.trim() && filteredQuick.length === 0 ? (
+            <Text style={s.emptySearch}>No matching quick foods. You can still type your meal below.</Text>
+          ) : null}
 
           <Text style={s.label}>Food / Meal Description</Text>
           <TextInput
             value={food}
             onChangeText={setFood}
             multiline
+            maxLength={2000}
             placeholder="Example: 2 boiled eggs, whole grain toast and fruit"
             placeholderTextColor={colors.muted}
+            accessibilityLabel="Food or meal description"
             style={s.area}
           />
 
@@ -133,10 +153,12 @@ export default function MealLogScreen({ navigation, route }: any) {
               <Text style={s.labelSmall}>Quantity</Text>
               <TextInput
                 value={quantity}
-                onChangeText={setQuantity}
+                onChangeText={(text) => setQuantity(text.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1'))}
                 keyboardType="decimal-pad"
+                maxLength={6}
                 placeholder="1"
                 placeholderTextColor={colors.muted}
+                accessibilityLabel="Quantity"
                 style={s.smallInput}
               />
             </View>
@@ -155,19 +177,34 @@ export default function MealLogScreen({ navigation, route }: any) {
             value={notes}
             onChangeText={setNotes}
             multiline
+            maxLength={2000}
             placeholder="Anything you noticed about hunger, energy, or preparation?"
             placeholderTextColor={colors.muted}
+            accessibilityLabel="Notes or nutritional context, optional"
             style={s.notes}
           />
 
-          <Pressable style={s.checkin} onPress={() => navigation.navigate('HungerFullness')}>
+          <Pressable
+            style={({ pressed }) => [s.checkin, pressed && s.pressed]}
+            onPress={() => navigation.navigate('HungerFullness')}
+            accessibilityRole="button"
+            accessibilityLabel="Add Hunger and Fullness Check-In"
+            accessibilityHint="Optional: notice how you felt before and after eating"
+          >
             <Text style={s.checkinTitle}>Add Hunger & Fullness Check-In</Text>
             <Text style={s.small}>Optional — notice how you felt before and after eating.</Text>
           </Pressable>
 
-          {error ? <Text style={s.error}>{error}</Text> : null}
+          {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
 
-          <Pressable style={[s.save, !canSave && s.saveDisabled]} disabled={!canSave} onPress={save}>
+          <Pressable
+            style={({ pressed }) => [s.save, !canSave && s.saveDisabled, pressed && canSave && s.pressed]}
+            disabled={!canSave}
+            onPress={save}
+            accessibilityRole="button"
+            accessibilityLabel={saving ? 'Saving meal' : 'Save to Food Diary'}
+            accessibilityState={{ disabled: !canSave }}
+          >
             {saving ? <ActivityIndicator color="#fff" /> : <Text style={s.saveText}>Save to Food Diary</Text>}
           </Pressable>
         </ScrollView>
@@ -213,6 +250,8 @@ const s = StyleSheet.create({
   servingRow: { flexDirection: 'row', gap: 12, marginTop: 14, alignItems: 'flex-start' },
   smallInput: { minHeight: 42, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, paddingHorizontal: 12, fontFamily: 'Roboto', fontSize: 14, color: colors.text },
   small: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 3 },
+  emptySearch: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 8 },
+  pressed: { opacity: 0.85 },
   notes: { minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, textAlignVertical: 'top', fontFamily: 'Roboto', fontSize: 14, color: colors.text },
   checkin: { backgroundColor: colors.softGreen, borderRadius: 16, padding: 16, marginTop: 18 },
   checkinTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
