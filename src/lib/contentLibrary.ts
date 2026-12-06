@@ -214,41 +214,57 @@ export async function loadMyths(): Promise<Myth[]> {
 }
 
 // ---------------------------------------------------------------- recipes
-export async function loadRecipes(): Promise<Recipe[]> {
+function mapRecipeItem(item: any): Recipe {
+  const body = item.body || '';
+  const { rest } = stripTitle(body);
+  const sections = parseSections(rest);
+  const whyItWorks = sections.find((s) => s.heading.toLowerCase() === 'why it works')?.body || '';
+  const ingredients = (sections.find((s) => s.heading.toLowerCase() === 'ingredients')?.body || '')
+    .split('\n')
+    .map((line) => line.replace(/^[-*]\s*/, '').trim())
+    .filter(Boolean);
+  const steps = (sections.find((s) => s.heading.toLowerCase() === 'method')?.body || '')
+    .split('\n')
+    .map((line) => line.replace(/^\d+[.)]\s*/, '').trim())
+    .filter(Boolean);
+  const tip = sections.find((s) => s.heading.toLowerCase() === 'tip')?.body || '';
+  const [time, category] = item.subtitle.split('·').map((part: string) => part.trim());
+  return {
+    id: item.slug.replace(/^recipe-/, ''),
+    title: item.title,
+    time: time || `${minutesFrom(item.subtitle) ?? 20} min`,
+    category: category || item.category || 'Recipe',
+    whyItWorks,
+    ingredients,
+    steps,
+    tip,
+  };
+}
+
+export interface RecipesLoadResult {
+  items: Recipe[];
+  /** 'api' when the database list was used, 'local' for the offline fallback. */
+  source: 'api' | 'local';
+}
+
+/**
+ * Loads recipes and reports where they came from so the list screen can be
+ * honest about offline fallback without presenting it as live data.
+ */
+export async function loadRecipesWithStatus(): Promise<RecipesLoadResult> {
   try {
     const items = await fetchAll();
     const dbRecipes = items.filter((item) => item.type === 'recipe');
-    if (!dbRecipes.length) return recipes;
-
-    return dbRecipes.map((item) => {
-      const body = item.body || '';
-      const { rest } = stripTitle(body);
-      const sections = parseSections(rest);
-      const whyItWorks = sections.find((s) => s.heading.toLowerCase() === 'why it works')?.body || '';
-      const ingredients = (sections.find((s) => s.heading.toLowerCase() === 'ingredients')?.body || '')
-        .split('\n')
-        .map((line) => line.replace(/^[-*]\s*/, '').trim())
-        .filter(Boolean);
-      const steps = (sections.find((s) => s.heading.toLowerCase() === 'method')?.body || '')
-        .split('\n')
-        .map((line) => line.replace(/^\d+[.)]\s*/, '').trim())
-        .filter(Boolean);
-      const tip = sections.find((s) => s.heading.toLowerCase() === 'tip')?.body || '';
-      const [time, category] = item.subtitle.split('·').map((part) => part.trim());
-      return {
-        id: item.slug.replace(/^recipe-/, ''),
-        title: item.title,
-        time: time || `${minutesFrom(item.subtitle) ?? 20} min`,
-        category: category || item.category || 'Recipe',
-        whyItWorks,
-        ingredients,
-        steps,
-        tip,
-      };
-    });
+    if (!dbRecipes.length) return { items: recipes, source: 'local' };
+    return { items: dbRecipes.map(mapRecipeItem), source: 'api' };
   } catch {
-    return recipes;
+    return { items: recipes, source: 'local' };
   }
+}
+
+export async function loadRecipes(): Promise<Recipe[]> {
+  const { items } = await loadRecipesWithStatus();
+  return items;
 }
 
 // ---------------------------------------------------------------- library lists
