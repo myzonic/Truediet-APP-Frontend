@@ -81,7 +81,8 @@ export async function loadSavedContent(): Promise<ContentSummary[]> {
 
 export async function saveContent(contentId: string, meta?: SaveMeta): Promise<void> {
   const existing = await readSaved();
-  if (!existing.some((item) => item.id === contentId)) {
+  const alreadySaved = existing.some((item) => item.id === contentId);
+  if (!alreadySaved) {
     const now = new Date().toISOString();
     const item: ContentSummary = {
       id: contentId,
@@ -109,6 +110,15 @@ export async function saveContent(contentId: string, meta?: SaveMeta): Promise<v
       },
     });
   } catch (error) {
+    // Roll the optimistic local write back so a failed save never appears in
+    // the saved library. The caller reports the failure to the user.
+    if (!alreadySaved) {
+      try {
+        await writeSaved(existing);
+      } catch {
+        // storage unavailable; nothing more we can restore
+      }
+    }
     // The server is the source of truth for saved content. If the save did
     // not reach it, the caller has to know so it can report a real failure
     // instead of showing a false success.

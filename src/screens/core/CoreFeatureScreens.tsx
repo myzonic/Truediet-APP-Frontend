@@ -8,9 +8,9 @@ import { useLayoutMetrics } from '../../theme/responsive';
 import { Pill, PillGroup } from '../../components/Pill';
 import { sendMessage } from '../../lib/messages';
 import { addMeal, loadVoiceTranscriptions, removeVoiceTranscription, MealType } from '../../lib/track';
-import { recipes, findRecipe, Recipe } from '../../lib/recipeContent';
+import { recipes, Recipe } from '../../lib/recipeContent';
 import { loadRecipes, loadRecipesWithStatus } from '../../lib/contentLibrary';
-import { saveContent } from '../../lib/content';
+import { loadSavedContent, saveContent, unsaveContent } from '../../lib/content';
 import { isSpeechSupported, startSpeechRecording, pauseSpeechRecording, resumeSpeechRecording, stopSpeechAndTranscribeFull, parseFoodTranscript, cancelSpeech, ProposedFoodItem } from '../../lib/speech';
 import { createCalBooking, getCalAvailableSlots, getCalConfig, type CalBookingResult, type CalConfig } from '../../lib/cal';
 import { cancelAppointment, loadAppointment, saveAppointment } from '../../lib/appointments';
@@ -113,7 +113,153 @@ export function RecipesScreen({navigation}:any){
     </View>}
   </Shell>;
 }
-export function RecipeDetailScreen({navigation,route}:any){const [recipe,setRecipe]=useState<Recipe|null>(null);useEffect(()=>{let active=true;const fallback=()=>{const byId=recipes.find(r=>r.id===route.params?.recipeId);return byId||findRecipe(route.params?.title||route.params?.recipeId);};loadRecipes().then(list=>{if(!active)return;const match=list.find(r=>r.id===route.params?.recipeId)||list.find(r=>r.title===route.params?.title);setRecipe(match||fallback());}).catch(()=>{if(active)setRecipe(fallback());});return()=>{active=false;};},[route.params?.recipeId,route.params?.title]);const [saving,setSaving]=useState(false);if(!recipe)return <Shell navigation={navigation}><ActivityIndicator color={colors.deepTeal} style={{marginTop:40}}/></Shell>;const onSave=async()=>{if(saving)return;setSaving(true);try{await saveContent(`recipe-${recipe.id}`,{title:recipe.title,subtitle:`${recipe.time} · ${recipe.category}`,route:'RecipeDetail',type:'recipe'});Alert.alert('Saved','This recipe was added to your saved content.');}catch(e:any){Alert.alert('Could not save',e?.message||'Please try again.');}finally{setSaving(false);}};return <Shell navigation={navigation}><Text style={s.eyebrow}>RECIPE</Text><Text style={s.title}>{recipe.title}</Text><Text style={s.meta}>{recipe.time} · {recipe.category}</Text><View style={s.hero}><Heart size={38} color={colors.green}/></View><Text style={s.section}>Why it works</Text><Text style={s.copy}>{recipe.whyItWorks} This is a flexible template - not a prescription. Adapt ingredients to what you enjoy, need, and have available.</Text><Text style={s.section}>Ingredients</Text>{recipe.ingredients.map(x=><View key={x} style={s.step}><Text style={s.stepText}>• {x}</Text></View>)}<Text style={s.section}>Method</Text>{recipe.steps.map((x,i)=><View key={x} style={s.step}><Text style={s.stepNumber}>{i+1}</Text><Text style={s.stepText}>{x}</Text></View>)}<View style={{backgroundColor:colors.softGreen,borderRadius:16,padding:16,marginTop:20}}><Text style={{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.2,color:colors.green}}>TIP</Text><Text style={{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.text,marginTop:6}}>{recipe.tip}</Text></View><Pressable style={s.primary} onPress={onSave} disabled={saving}>{saving?<ActivityIndicator color="#fff"/>:<Text style={s.primaryText}>Save Recipe</Text>}</Pressable></Shell>}
+type RecipeDetailStatus='loading'|'loaded'|'missing';
+
+function findLocalRecipe(id?:string,title?:string):Recipe|undefined{
+  const byId=id?recipes.find((r)=>r.id===id||r.id===id.replace(/^recipe-/,'')):undefined;
+  if(byId)return byId;
+  if(title){const byTitle=recipes.find((r)=>r.title===title);if(byTitle)return byTitle;}
+  return undefined;
+}
+
+function mergeRecipeData(primary:Recipe,base?:Recipe):Recipe{
+  if(!base)return primary;
+  return {
+    ...primary,
+    title:primary.title?.trim()||base.title,
+    time:primary.time?.trim()||base.time,
+    category:primary.category?.trim()||base.category,
+    whyItWorks:primary.whyItWorks?.trim()||base.whyItWorks,
+    ingredients:primary.ingredients?.length?primary.ingredients:base.ingredients,
+    steps:primary.steps?.length?primary.steps:base.steps,
+    tip:primary.tip?.trim()||base.tip,
+  };
+}
+
+export function RecipeDetailScreen({navigation,route}:any){
+  const [recipe,setRecipe]=useState<Recipe|null>(null);
+  const [status,setStatus]=useState<RecipeDetailStatus>('loading');
+  const [saved,setSaved]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [reloadKey,setReloadKey]=useState(0);
+  const paramId:string|undefined=route.params?.recipeId;
+  const paramTitle:string|undefined=route.params?.title;
+  const savedId=recipe?`recipe-${recipe.id}`:'';
+
+  useEffect(()=>{
+    let active=true;
+    setStatus('loading');
+    setRecipe(null);
+
+    const local=findLocalRecipe(paramId,paramTitle);
+    const checkSaved=async(target:Recipe)=>{
+      const id=`recipe-${target.id}`;
+      try{
+        const items=await loadSavedContent();
+        if(active)setSaved(items.some((item)=>item.id===id||item.slug===id));
+      }catch{
+        // Saved state stays unchanged when storage or the network is unavailable.
+      }
+    };
+
+    loadRecipes().then((list)=>{
+      if(!active)return;
+      const api=list.find((r)=>r.id===paramId)||list.find((r)=>r.title===paramTitle);
+      const match=api||local;
+      if(!match){setStatus('missing');return;}
+      const hydrated=mergeRecipeData(match,local);
+      setRecipe(hydrated);
+      setStatus('loaded');
+      checkSaved(hydrated);
+    }).catch(()=>{
+      if(!active)return;
+      if(local){setRecipe(local);setStatus('loaded');checkSaved(local);}
+      else setStatus('missing');
+    });
+
+    return()=>{active=false;};
+  },[paramId,paramTitle,reloadKey]);
+
+  const onSave=async()=>{
+    if(!recipe||saving)return;
+    setSaving(true);
+    try{
+      if(saved){
+        await unsaveContent(savedId);
+        setSaved(false);
+        Alert.alert('Removed','This recipe was removed from your saved content.');
+      }else{
+        await saveContent(savedId,{title:recipe.title,subtitle:`${recipe.time} · ${recipe.category}`,route:'RecipeDetail',type:'recipe'});
+        setSaved(true);
+        Alert.alert('Saved','This recipe was added to your saved content.');
+      }
+    }catch(e:any){
+      Alert.alert(saved?'Could not remove':'Could not save',e?.message||'Please try again.');
+    }finally{
+      setSaving(false);
+    }
+  };
+
+  if(status==='missing'){
+    return <Shell navigation={navigation}>
+      <Text style={s.eyebrow}>RECIPE</Text>
+      <View style={s.missingCard} accessibilityRole="alert">
+        <Text style={s.emptyTitle}>We couldn't find this recipe.</Text>
+        <Text style={s.emptyCopy}>It may have been removed, or the link is out of date. Go back to browse the recipes that are available.</Text>
+        <Pressable onPress={()=>setReloadKey((key)=>key+1)} style={({pressed})=>[s.retry,pressed&&s.cardPressed]} accessibilityRole="button" accessibilityLabel="Try again to load this recipe">
+          <Text style={s.retryText}>Try again</Text>
+        </Pressable>
+        <Pressable onPress={()=>navigation.goBack()} style={({pressed})=>[s.primary,pressed&&s.cardPressed]} accessibilityRole="button" accessibilityLabel="Back to recipes">
+          <Text style={s.primaryText}>Back to recipes</Text>
+        </Pressable>
+      </View>
+    </Shell>;
+  }
+
+  if(status!=='loaded'||!recipe){
+    return <Shell navigation={navigation}>
+      <Text style={s.eyebrow}>RECIPE</Text>
+      <Text style={s.title} accessibilityRole="header">{paramTitle||'Recipe'}</Text>
+      <View style={s.loadingRow}>
+        <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this recipe"/>
+        <Text style={s.hint}>Loading this recipe…</Text>
+      </View>
+    </Shell>;
+  }
+
+  const why=recipe.whyItWorks?.trim();
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>RECIPE</Text>
+    <Text style={s.title} accessibilityRole="header">{recipe.title}</Text>
+    <Text style={s.meta}>{recipe.time} · {recipe.category}</Text>
+    <View style={s.hero}><Heart size={38} color={colors.green}/></View>
+    <Text style={s.section} accessibilityRole="header">Why it works</Text>
+    <Text style={s.copy}>{why?`${why} This is a flexible template - not a prescription. Adapt ingredients to what you enjoy, need, and have available.`:'This is a flexible template - not a prescription. Adapt ingredients to what you enjoy, need, and have available.'}</Text>
+    <Text style={s.section} accessibilityRole="header">Ingredients</Text>
+    {recipe.ingredients.length
+      ?recipe.ingredients.map((x,index)=><View key={`${x}-${index}`} style={s.step}><Text style={s.stepText}>• {x}</Text></View>)
+      :<Text style={s.copy}>Ingredient details are not available for this recipe.</Text>}
+    <Text style={s.section} accessibilityRole="header">Method</Text>
+    {recipe.steps.length
+      ?recipe.steps.map((x,index)=><View key={`${x}-${index}`} style={s.step}><Text style={s.stepNumber}>{index+1}</Text><Text style={s.stepText}>{x}</Text></View>)
+      :<Text style={s.copy}>Method details are not available for this recipe.</Text>}
+    {recipe.tip?.trim()?<View style={{backgroundColor:colors.softGreen,borderRadius:16,padding:16,marginTop:20}}>
+      <Text style={{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.2,color:colors.green}}>TIP</Text>
+      <Text style={{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.text,marginTop:6}}>{recipe.tip}</Text>
+    </View>:null}
+    <Pressable
+      style={({pressed})=>[s.primary,saved&&{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},saving&&{opacity:0.6},pressed&&!saving&&s.cardPressed]}
+      onPress={onSave}
+      disabled={saving}
+      accessibilityRole="button"
+      accessibilityLabel={saving?'Updating saved recipe':saved?'Remove saved recipe':'Save Recipe'}
+      accessibilityState={{disabled:saving,selected:saved}}
+    >
+      {saving?<ActivityIndicator color={saved?colors.deepTeal:'#fff'}/>:<Text style={[s.primaryText,saved&&{color:colors.deepTeal}]}>{saved?'Saved ✓':'Save Recipe'}</Text>}
+    </Pressable>
+  </Shell>;
+}
+
 export function VoiceFoodLogScreen({navigation}:any){
   const [status,setStatus]=useState<'idle'|'recording'|'paused'|'transcribing'|'reviewing'>('idle');
   const [transcript,setTranscript]=useState('');
@@ -663,5 +809,5 @@ const request=async()=>{
     </Shell>
   );
 }
-const s=StyleSheet.create({loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:16},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},offlineNote:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,backgroundColor:colors.softBlue,borderRadius:14,paddingHorizontal:14,paddingVertical:10,marginTop:16},offlineText:{flex:1,minWidth:0,fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},offlineAction:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal},offlineActionTap:{minHeight:44,justifyContent:'center'},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20},emptyTitle:{fontFamily:'Roboto',fontSize:16,fontWeight:'700',color:colors.text,textAlign:'center'},emptyCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},cardPressed:{opacity:0.9},dayHeader:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.textSecondary,letterSpacing:.3,marginTop:6,marginBottom:8},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},notice:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:16,alignItems:'flex-start'},noticeText:{flex:1,fontFamily:'Roboto',fontSize:13,lineHeight:19,color:colors.textSecondary},safe:{flex:1,backgroundColor:colors.background,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:48},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginTop:8,marginBottom:25},eyebrow:{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.4,color:colors.green},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:26,gap:12},card:{minHeight:116,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:14,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center'},recipeArt:{width:58,height:58,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:colors.softGreen},cardCopy:{flex:1,marginHorizontal:12},cardTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},meta:{fontFamily:'Roboto',fontSize:11,color:colors.green,marginTop:4},desc:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:5},hero:{height:152,borderRadius:22,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginTop:23},section:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text,marginTop:28,marginBottom:8},step:{flexDirection:'row',alignItems:'center',marginTop:11},stepNumber:{fontFamily:'Roboto',width:26,minHeight:26,borderRadius:13,textAlign:'center',textAlignVertical:'center',paddingTop:0,fontSize:12,lineHeight:24,backgroundColor:colors.deepTeal,color:'#fff',fontWeight:'700'},stepText:{fontFamily:'Roboto',fontSize:14,color:colors.text,marginLeft:11},primary:{minHeight:56,paddingVertical:12,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,marginTop:28,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},primaryText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},recordTouch:{alignSelf:'center',alignItems:'center',marginTop:24},recordTouchPressed:{opacity:0.85},micWrap:{alignItems:'center',padding:7,borderRadius:60,borderWidth:2,borderColor:'transparent'},micWrapOn:{borderColor:'#F3B4B4'},mic:{width:84,height:84,borderRadius:42,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',shadowColor:'#0B3B36',shadowOpacity:0.2,shadowRadius:12,shadowOffset:{width:0,height:6},elevation:4},micOn:{backgroundColor:colors.red},micLabel:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text,marginTop:12,textAlign:'center'},recTimer:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.green,marginTop:5,textAlign:'center'},progressWrap:{alignSelf:'stretch',marginTop:14,alignItems:'center'},progressTrack:{width:'70%',height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'},progressFill:{height:6,borderRadius:3,backgroundColor:colors.green},progressText:{fontFamily:'Roboto',fontSize:11,color:colors.textSecondary,marginTop:8,textAlign:'center'},transcript:{minHeight:105,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:17,backgroundColor:colors.surface,marginTop:23},transcriptLabel:{fontFamily:'Roboto',fontSize:9,fontWeight:'700',letterSpacing:1.1,color:colors.green},transcriptText:{fontFamily:'Roboto',fontSize:14,lineHeight:21,color:colors.text,marginTop:8},apiNote:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:14,marginTop:14},apiCopy:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.deepTeal,flex:1},secure:{flexDirection:'row',gap:12,backgroundColor:colors.softGreen,padding:16,borderRadius:18,marginTop:26},secureBody:{flex:1,minWidth:0},label:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,marginTop:24,marginBottom:8},textArea:{minHeight:128,borderWidth:1,borderColor:colors.border,borderRadius:17,padding:15,textAlignVertical:'top',fontFamily:'Roboto',fontSize:14,color:colors.text,backgroundColor:colors.surface},sent:{fontFamily:'Roboto',fontSize:12,color:colors.green,marginTop:10},visit:{flexDirection:'row',gap:13,backgroundColor:colors.softBlue,borderRadius:19,padding:17,marginTop:26},slot:{minHeight:54,paddingVertical:10,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center',paddingHorizontal:16,gap:12,marginBottom:10},slotActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},slotText:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},slotTextActive:{color:'#fff'},disabled:{backgroundColor:colors.muted}});
+const s=StyleSheet.create({loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:16},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},missingCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20,alignItems:'stretch'},retry:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:16,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,marginTop:14},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},offlineNote:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,backgroundColor:colors.softBlue,borderRadius:14,paddingHorizontal:14,paddingVertical:10,marginTop:16},offlineText:{flex:1,minWidth:0,fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},offlineAction:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal},offlineActionTap:{minHeight:44,justifyContent:'center'},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20},emptyTitle:{fontFamily:'Roboto',fontSize:16,fontWeight:'700',color:colors.text,textAlign:'center'},emptyCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},cardPressed:{opacity:0.9},dayHeader:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.textSecondary,letterSpacing:.3,marginTop:6,marginBottom:8},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},notice:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:16,alignItems:'flex-start'},noticeText:{flex:1,fontFamily:'Roboto',fontSize:13,lineHeight:19,color:colors.textSecondary},safe:{flex:1,backgroundColor:colors.background,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:48},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginTop:8,marginBottom:25},eyebrow:{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.4,color:colors.green},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:26,gap:12},card:{minHeight:116,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:14,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center'},recipeArt:{width:58,height:58,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:colors.softGreen},cardCopy:{flex:1,marginHorizontal:12},cardTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},meta:{fontFamily:'Roboto',fontSize:11,color:colors.green,marginTop:4},desc:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:5},hero:{height:152,borderRadius:22,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginTop:23},section:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text,marginTop:28,marginBottom:8},step:{flexDirection:'row',alignItems:'center',marginTop:11},stepNumber:{fontFamily:'Roboto',width:26,minHeight:26,borderRadius:13,textAlign:'center',textAlignVertical:'center',paddingTop:0,fontSize:12,lineHeight:24,backgroundColor:colors.deepTeal,color:'#fff',fontWeight:'700'},stepText:{fontFamily:'Roboto',fontSize:14,color:colors.text,marginLeft:11},primary:{minHeight:56,paddingVertical:12,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,marginTop:28,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},primaryText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},recordTouch:{alignSelf:'center',alignItems:'center',marginTop:24},recordTouchPressed:{opacity:0.85},micWrap:{alignItems:'center',padding:7,borderRadius:60,borderWidth:2,borderColor:'transparent'},micWrapOn:{borderColor:'#F3B4B4'},mic:{width:84,height:84,borderRadius:42,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',shadowColor:'#0B3B36',shadowOpacity:0.2,shadowRadius:12,shadowOffset:{width:0,height:6},elevation:4},micOn:{backgroundColor:colors.red},micLabel:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text,marginTop:12,textAlign:'center'},recTimer:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.green,marginTop:5,textAlign:'center'},progressWrap:{alignSelf:'stretch',marginTop:14,alignItems:'center'},progressTrack:{width:'70%',height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'},progressFill:{height:6,borderRadius:3,backgroundColor:colors.green},progressText:{fontFamily:'Roboto',fontSize:11,color:colors.textSecondary,marginTop:8,textAlign:'center'},transcript:{minHeight:105,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:17,backgroundColor:colors.surface,marginTop:23},transcriptLabel:{fontFamily:'Roboto',fontSize:9,fontWeight:'700',letterSpacing:1.1,color:colors.green},transcriptText:{fontFamily:'Roboto',fontSize:14,lineHeight:21,color:colors.text,marginTop:8},apiNote:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:14,marginTop:14},apiCopy:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.deepTeal,flex:1},secure:{flexDirection:'row',gap:12,backgroundColor:colors.softGreen,padding:16,borderRadius:18,marginTop:26},secureBody:{flex:1,minWidth:0},label:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,marginTop:24,marginBottom:8},textArea:{minHeight:128,borderWidth:1,borderColor:colors.border,borderRadius:17,padding:15,textAlignVertical:'top',fontFamily:'Roboto',fontSize:14,color:colors.text,backgroundColor:colors.surface},sent:{fontFamily:'Roboto',fontSize:12,color:colors.green,marginTop:10},visit:{flexDirection:'row',gap:13,backgroundColor:colors.softBlue,borderRadius:19,padding:17,marginTop:26},slot:{minHeight:54,paddingVertical:10,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center',paddingHorizontal:16,gap:12,marginBottom:10},slotActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},slotText:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},slotTextActive:{color:'#fff'},disabled:{backgroundColor:colors.muted}});
 
