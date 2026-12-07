@@ -648,7 +648,83 @@ export function VoiceFoodLogScreen({navigation}:any){
     ):null}
   </Shell>;
 }
-export function DietitianScreen({navigation}:any){const [message,setMessage]=useState('');const [sent,setSent]=useState(false);const [sending,setSending]=useState(false);const [error,setError]=useState('');const submit=async()=>{const body=message.trim();if(!body||sending)return;setSending(true);setError('');try{await sendMessage(body);setSent(true);setMessage('');}catch(e:any){setError(e?.message||'Could not send your message. Please try again.');}finally{setSending(false);}};return <Shell navigation={navigation}><Text style={s.eyebrow}>ASK THE DIETITIAN</Text><Text style={s.title}>Guidance with context.</Text><Text style={s.copy}>Send a non-urgent nutrition education question to your Registered Dietitian.</Text><View style={s.secure}><ShieldCheck size={22} color={colors.green}/><View style={s.secureBody}><Text style={s.cardTitle}>Secure messaging</Text><Text style={s.desc}>For education and support—not urgent or emergency care.</Text></View></View><Text style={s.label}>Your question</Text><TextInput value={message} onChangeText={(value)=>{setMessage(value);if(sent)setSent(false);}} multiline placeholder="What would you like to understand?" placeholderTextColor={colors.muted} style={s.textArea}/>{sent&&<Text style={s.sent}>Message saved for secure delivery.</Text>}{error?<Text style={[s.desc,{color:'#B91C1C',marginTop:10}]}>{error}</Text>:null}<Pressable style={[s.primary,(!message.trim()||sending)&&s.disabled]} disabled={!message.trim()||sending} onPress={submit}><Send size={18} color="#fff"/><Text style={s.primaryText}>{sending?'Sending…':'Send Secure Message'}</Text></Pressable><Pressable onPress={()=>navigation.navigate('MessageDetail')} hitSlop={8}><Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',marginTop:14,textAlign:'center'}]}>View my conversation →</Text></Pressable></Shell>}
+export function DietitianScreen({navigation}:any){
+  const [message,setMessage]=useState('');
+  const [sent,setSent]=useState(false);
+  const [sending,setSending]=useState(false);
+  const [error,setError]=useState('');
+  const sendingRef=useRef(false);
+  const submit=async()=>{
+    const body=message.trim();
+    // The ref blocks a second tap that lands before React re-renders the
+    // disabled button, so one question can never be posted twice.
+    if(!body||sendingRef.current)return;
+    sendingRef.current=true;
+    setSending(true);
+    setError('');
+    try{
+      const saved=await sendMessage(body);
+      // The offline fallback stores the note on this device only. It must not
+      // be announced as delivered.
+      if(saved.threadId==='local-thread'||saved.id.startsWith('local-msg-')){
+        setError("You're offline. Your message was kept on this device but hasn't been sent. Try again when you're connected.");
+        return;
+      }
+      setSent(true);
+      setMessage('');
+    }catch(e:any){
+      setError(e?.message||'Could not send your message. Please try again.');
+    }finally{
+      sendingRef.current=false;
+      setSending(false);
+    }
+  };
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>ASK THE DIETITIAN</Text>
+    <Text style={s.title} accessibilityRole="header">Guidance with context.</Text>
+    <Text style={s.copy}>Send a non-urgent nutrition education question to your Registered Dietitian.</Text>
+    <View style={s.secure}>
+      <ShieldCheck size={22} color={colors.green}/>
+      <View style={s.secureBody}>
+        <Text style={s.cardTitle}>Secure messaging</Text>
+        <Text style={s.desc}>For education and support—not urgent or emergency care.</Text>
+      </View>
+    </View>
+    <Text style={s.label}>Your question</Text>
+    <TextInput
+      value={message}
+      onChangeText={(value)=>{setMessage(value);if(sent)setSent(false);if(error)setError('');}}
+      multiline
+      maxLength={2000}
+      placeholder="What would you like to understand?"
+      placeholderTextColor={colors.muted}
+      accessibilityLabel="Your question for the dietitian"
+      style={s.textArea}
+    />
+    {sent?<Text style={s.sent} accessibilityLiveRegion="polite">Message saved for secure delivery.</Text>:null}
+    {error?<Text style={[s.desc,{color:colors.red,marginTop:10}]} accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>:null}
+    <Pressable
+      style={[s.primary,(!message.trim()||sending)&&s.disabled]}
+      disabled={!message.trim()||sending}
+      onPress={submit}
+      accessibilityRole="button"
+      accessibilityLabel={sending?'Sending secure message':'Send Secure Message'}
+      accessibilityState={{disabled:!message.trim()||sending,busy:sending}}
+    >
+      <Send size={18} color="#fff"/>
+      <Text style={s.primaryText}>{sending?'Sending…':'Send Secure Message'}</Text>
+    </Pressable>
+    <Pressable
+      onPress={()=>navigation.navigate('MessageDetail')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="View my conversation with the dietitian"
+      style={{minHeight:44,justifyContent:'center',marginTop:14}}
+    >
+      <Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',textAlign:'center'}]}>View my conversation →</Text>
+    </Pressable>
+  </Shell>;
+}
 export function TelehealthScreen({navigation}:any){
   const [visitType, setVisitType] = useState<'video'|'phone'>('video');
   const [calConfig, setCalConfig] = useState<CalConfig|null>(null);
