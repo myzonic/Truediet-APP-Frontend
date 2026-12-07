@@ -85,7 +85,7 @@ function Head({ eyebrow, title, copy }: { eyebrow: string; title: string; copy: 
   return (
     <>
       <Text style={s.eyebrow}>{eyebrow}</Text>
-      <Text style={s.title}>{title}</Text>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
       <Text style={s.copy}>{copy}</Text>
     </>
   );
@@ -1053,7 +1053,7 @@ export function MaureenProfileScreen({ navigation }: any) {
         </Text>
       </View>
 
-      <Text style={s.section}>Credentials & expertise</Text>
+      <Text style={s.section} accessibilityRole="header">Credentials & expertise</Text>
       <View style={s.list}>
         {credentials.map((c) => (
           <View key={c} style={s.checkRow}>
@@ -1063,7 +1063,7 @@ export function MaureenProfileScreen({ navigation }: any) {
         ))}
       </View>
 
-      <Text style={s.section}>True Diet Philosophy</Text>
+      <Text style={s.section} accessibilityRole="header">True Diet Philosophy</Text>
       <View style={s.list}>
         {philosophy.map((p) => (
           <View key={p} style={s.checkRow}>
@@ -1073,7 +1073,13 @@ export function MaureenProfileScreen({ navigation }: any) {
         ))}
       </View>
 
-      <Pressable style={s.cta} onPress={() => navigation.navigate('Dietitian')}>
+      <Pressable
+        style={({ pressed }) => [s.cta, pressed && { opacity: 0.9 }]}
+        onPress={() => navigation.navigate('Dietitian')}
+        accessibilityRole="button"
+        accessibilityLabel="Ask the Dietitian"
+        accessibilityHint="Opens secure messaging with your Registered Dietitian"
+      >
         <Text style={s.ctaText}>Ask the Dietitian</Text>
       </Pressable>
     </Page>
