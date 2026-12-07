@@ -728,19 +728,23 @@ export function DietitianScreen({navigation}:any){
 export function TelehealthScreen({navigation}:any){
   const [visitType, setVisitType] = useState<'video'|'phone'>('video');
   const [calConfig, setCalConfig] = useState<CalConfig|null>(null);
-  const [loadingSlots, setLoadingSlots] = useState(false);
+  // Availability starts in a loading state so the screen never looks empty
+  // while the scheduling configuration is still resolving.
+  const [loadingSlots, setLoadingSlots] = useState(true);
   const [slotsError, setSlotsError] = useState('');
 const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:string}[]>([]);
   const [choice, setChoice] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   // The booker's IANA time zone (detected from the device). Sent with the
   // booking so Cal.com stores and emails times in the member's own zone.
-  const deviceTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const deviceTz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'your local time';}catch{return 'your local time';}})();
   const [booking, setBooking] = useState(false);
+  const bookingRef = useRef(false);
   const { isCompact, columnsFor, gridItemWidth, gutter } = useLayoutMetrics();
   const visitCols = isCompact ? 1 : columnsFor(2, 140);
   const visitWidth = gridItemWidth(visitCols);
 
-  // Resolve the configuration once.
+  // Resolve the configuration once (and again after a retry).
   useEffect(()=>{
     let active=true;
     (async()=>{
@@ -748,14 +752,17 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
       if(active) setCalConfig(cfg);
     })();
     return ()=>{active=false;};
-  },[]);
+  },[reloadKey]);
 
   // Video and phone consultations may be different Cal.com event types, so
   // availability is refetched whenever the format changes.
   useEffect(()=>{
     if(!calConfig) return;
     if(!calConfig.configured){
+      setSlotOptions([]);
+      setChoice('');
       setSlotsError('We could not load available times. Please try again.');
+      setLoadingSlots(false);
       return;
     }
     let active=true;
@@ -793,7 +800,6 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
           return;
         }
         setSlotOptions(flat);
-        setChoice(flat[0].key);
       }catch{
         if(active) setSlotsError('Could not load availability. Check your connection and try again.');
       }finally{
@@ -804,7 +810,10 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
   },[calConfig,visitType]);
 
 const request=async()=>{
-    if(booking||!choice) return;
+    // The ref blocks a second tap that lands before React re-renders the
+    // disabled button, so one visit can never be booked twice.
+    if(bookingRef.current||!choice) return;
+    bookingRef.current=true;
     setBooking(true);
 
     const selected=slotOptions.find((option)=>option.key===choice);
@@ -851,15 +860,21 @@ const request=async()=>{
     }catch(e:any){
       Alert.alert('Booking Notice',e?.message||'Unable to complete the booking. Please try again.');
     }finally{
+      bookingRef.current=false;
       setBooking(false);
     }
   };
 
   // Group the slots by calendar day so a full working week stays readable
-  // instead of one unbroken list of hundreds of chips.
+  // instead of one unbroken list of hundreds of chips. The key is the local
+  // date, matching the local date shown in the group label.
+  const localDayKey=(iso:string)=>{
+    const d=new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  };
   const dayGroups:{day:string;label:string;slots:{key:string;label:string;iso:string}[]}[]=[];
   slotOptions.forEach((option)=>{
-    const day=option.iso.slice(0,10);
+    const day=localDayKey(option.iso);
     let group=dayGroups.find((g)=>g.day===day);
     if(!group){
       group={day,label:new Date(option.iso).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}),slots:[]};
@@ -871,7 +886,7 @@ const request=async()=>{
   return (
     <Shell navigation={navigation}>
       <Text style={s.eyebrow}>TELEHEALTH CONSULTATION</Text>
-      <Text style={s.title}>Schedule your visit.</Text>
+      <Text style={s.title} accessibilityRole="header">Schedule your visit.</Text>
       <Text style={s.copy}>
         Connect directly with Maureen Ashbarry, MS, RD for one-on-one nutrition therapy and tailored dietary planning.
       </Text>
@@ -880,7 +895,10 @@ const request=async()=>{
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:gutter,marginTop:8}}>
         <Pressable
           onPress={()=>setVisitType('video')}
-          style={{width:visitWidth,flex:0,flexBasis:'auto',flexGrow:0,padding:16,borderRadius:18,borderWidth:1.5,borderColor:visitType==='video'?colors.deepTeal:colors.border,backgroundColor:visitType==='video'?colors.softBlue:colors.surface}}
+          style={({pressed})=>[{width:visitWidth,flex:0,flexBasis:'auto',flexGrow:0,padding:16,borderRadius:18,borderWidth:1.5,borderColor:visitType==='video'?colors.deepTeal:colors.border,backgroundColor:visitType==='video'?colors.softBlue:colors.surface},pressed&&s.cardPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Video Visit: face-to-face consultation via secure video"
+          accessibilityState={{selected:visitType==='video'}}
         >
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
             <Video size={24} color={visitType==='video'?colors.deepTeal:colors.muted}/>
@@ -892,7 +910,10 @@ const request=async()=>{
 
         <Pressable
           onPress={()=>setVisitType('phone')}
-          style={{width:visitWidth,flex:0,flexBasis:'auto',flexGrow:0,padding:16,borderRadius:18,borderWidth:1.5,borderColor:visitType==='phone'?colors.deepTeal:colors.border,backgroundColor:visitType==='phone'?colors.softBlue:colors.surface}}
+          style={({pressed})=>[{width:visitWidth,flex:0,flexBasis:'auto',flexGrow:0,padding:16,borderRadius:18,borderWidth:1.5,borderColor:visitType==='phone'?colors.deepTeal:colors.border,backgroundColor:visitType==='phone'?colors.softBlue:colors.surface},pressed&&s.cardPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Phone Call: direct voice consultation to your phone"
+          accessibilityState={{selected:visitType==='phone'}}
         >
           <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
             <Phone size={22} color={visitType==='phone'?colors.deepTeal:colors.muted}/>
@@ -915,24 +936,37 @@ const request=async()=>{
 
       {loadingSlots?(
         <View style={{paddingVertical:24,alignItems:'center'}}>
-          <ActivityIndicator color={colors.deepTeal}/>
+          <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading available times"/>
           <Text style={[s.desc,{marginTop:8}]}>Retrieving live availability…</Text>
         </View>
       ):slotsError?(
         <View style={s.notice}>
           <Clock3 size={18} color={colors.deepTeal}/>
-          <Text style={s.noticeText}>{slotsError}</Text>
+          <View style={{flex:1,minWidth:0}}>
+            <Text style={s.noticeText} accessibilityRole="alert">{slotsError}</Text>
+            <Pressable
+              onPress={()=>{setLoadingSlots(true);setSlotsError('');setReloadKey((key)=>key+1);}}
+              style={({pressed})=>[s.retry,pressed&&s.cardPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Try loading available times again"
+            >
+              <Text style={s.retryText}>Try again</Text>
+            </Pressable>
+          </View>
         </View>
       ):(
         dayGroups.map((group)=>(
           <View key={group.day} style={{marginTop:14}}>
-            <Text style={s.dayHeader}>{group.label}</Text>
+            <Text style={s.dayHeader} accessibilityRole="header">{group.label}</Text>
             <View style={s.chips}>
               {group.slots.map((option)=>(
                 <Pressable
                   key={option.key}
                   onPress={()=>setChoice(option.key)}
-                  style={[s.slot,choice===option.key&&s.slotActive]}
+                  style={({pressed})=>[s.slot,choice===option.key&&s.slotActive,pressed&&s.cardPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${group.label} at ${option.label}`}
+                  accessibilityState={{selected:choice===option.key}}
                 >
                   <CalendarDays size={16} color={choice===option.key?'#fff':colors.deepTeal}/>
                   <Text style={[s.slotText,choice===option.key&&s.slotTextActive]}>{option.label}</Text>
@@ -958,12 +992,24 @@ const request=async()=>{
         </Text>
       </View>
 
-      <Pressable style={[s.primary,(booking||!choice)&&{opacity:0.5}]} disabled={booking||!choice} onPress={request}>
+      <Pressable
+        style={({pressed})=>[s.primary,(booking||!choice)&&{opacity:0.5},pressed&&!booking&&choice&&s.cardPressed]}
+        disabled={booking||!choice}
+        onPress={request}
+        accessibilityRole="button"
+        accessibilityLabel={booking?'Confirming appointment':'Confirm Appointment'}
+        accessibilityState={{disabled:booking||!choice,busy:booking}}
+      >
         <Text style={s.primaryText}>{booking?'Confirming Appointment…':'Confirm Appointment'}</Text>
       </Pressable>
 
-      <Pressable onPress={()=>navigation.navigate('AppointmentDetail',{slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,visitType})}>
-        <Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',marginTop:14,textAlign:'center'}]}>
+      <Pressable
+        onPress={()=>navigation.navigate('AppointmentDetail',{slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,visitType})}
+        style={{minHeight:44,justifyContent:'center',marginTop:8}}
+        accessibilityRole="button"
+        accessibilityLabel="View appointment details"
+      >
+        <Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',textAlign:'center'}]}>
           View appointment details →
         </Text>
       </Pressable>
