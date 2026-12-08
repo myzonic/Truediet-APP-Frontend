@@ -315,7 +315,10 @@ export interface LibraryItem {
   listenUrl?: string;
 }
 
-export async function loadLibrary(type: string): Promise<LibraryItem[]> {
+export async function loadLibrary(
+  type: string,
+  options: { throwOnError?: boolean } = {}
+): Promise<LibraryItem[]> {
   try {
     const items = await loadContent(type, undefined);
     if (!items.length) return [];
@@ -330,7 +333,10 @@ export async function loadLibrary(type: string): Promise<LibraryItem[]> {
       mediaUrl: item.mediaUrl,
       listenUrl: item.listenUrl,
     }));
-  } catch {
+  } catch (error) {
+    // Screens that render a retry state call this with throwOnError so an
+    // offline library is not presented as an empty catalogue.
+    if (options.throwOnError) throw error;
     return [];
   }
 }
@@ -345,86 +351,112 @@ export interface ResourceCategory {
   icon: string;
 }
 
-export async function loadResourceCategories(): Promise<ResourceCategory[]> {
+export async function loadResourceCategories(
+  options: { throwOnError?: boolean } = {}
+): Promise<ResourceCategory[]> {
   try {
     const res = await fetch(`${API_BASE_URL}/api/resource/categories`);
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
     const data = (await res.json()) as { items?: ResourceCategory[] };
     return Array.isArray(data.items) ? data.items : [];
-  } catch {
+  } catch (error) {
+    if (options.throwOnError) throw error;
     return [];
   }
 }
 
-export async function loadResourceBySlug(slug: string): Promise<LibraryItem & { body?: string } | null> {
-  // Sent through apiFetch so the bearer token reaches the subscription-gated
-  // detail endpoint; without it premium resources always 401'd and rendered
-  // with no body.
-  let data: { item?: any };
+export type ResourceLoadResult =
+  | { status: 'loaded'; resource: LibraryItem & { body?: string } }
+  | { status: 'locked' }
+  | { status: 'not_found' }
+  | { status: 'error'; message: string };
+
+/**
+ * Loads one resource from the detail endpoint, which is also the only endpoint
+ * that enforces premium entitlement. 403 is reported as `locked` so the screen
+ * can show the membership state without ever receiving the body; 404 is kept
+ * distinct from a transient failure so a missing resource is not presented as
+ * a network error (and vice versa).
+ */
+export async function loadResourceDetail(slug: string): Promise<ResourceLoadResult> {
+  const value = slug.trim();
+  if (!value) return { status: 'not_found' };
+
   try {
-    data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(slug)}`, { method: 'GET' });
+    // Sent through apiFetch so the bearer token reaches the subscription-gated
+    // detail endpoint; without it premium resources always 401'd.
+    const data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(value)}`, { method: 'GET' });
+    const item = data?.item;
+    if (!item) return { status: 'not_found' };
+    return {
+      status: 'loaded',
+      resource: {
+        id: item.slug,
+        slug: item.slug,
+        title: item.title,
+        subtitle: item.subtitle,
+        category: item.category,
+        durationMinutes: item.durationMinutes,
+        isPremium: item.isPremium,
+        body: item.body,
+        mediaUrl: item.mediaUrl,
+        listenUrl: item.listenUrl,
+      },
+    };
   } catch (error: any) {
-    // 403 payment_required means the resource exists but is gated. Rethrow so
-    // the detail screen can show a membership message instead of a retry loop.
-    if (error?.status === 403) throw error;
-    return null;
+    // Only a payment-required 403 means the resource is gated. Other 403s
+    // (for example an unverified email) are real failures, not an upsell.
+    if (error?.status === 403 && error?.code === 'payment_required') {
+      return { status: 'locked' };
+    }
+    if (error?.status === 404) return { status: 'not_found' };
+    return { status: 'error', message: error?.message || 'Could not load this resource.' };
   }
-  const item = data?.item;
-  if (!item) return null;
-  return {
-    id: item.slug,
-    slug: item.slug,
-    title: item.title,
-    subtitle: item.subtitle,
-    category: item.category,
-    durationMinutes: item.durationMinutes,
-    isPremium: item.isPremium,
-    body: item.body,
-    mediaUrl: item.mediaUrl,
-    listenUrl: item.listenUrl,
-  };
 }
 
-export async function loadResourceFeatured(limit = 6): Promise<LibraryItem[]> {
-  const res = await fetch(`${API_BASE_URL}/api/resource/featured?limit=${limit}`);
-  const data = (await res.json()) as { items?: any[] };
-  return (Array.isArray(data.items) ? data.items : []).map((item: any) => ({
-    id: item.slug,
-    slug: item.slug,
-    title: item.title,
-    subtitle: item.subtitle,
-    category: item.category,
-    durationMinutes: item.durationMinutes,
-    isPremium: item.isPremium,
-  }));
+async function loadResourceList(
+  path: string,
+  limit: number,
+  options: { throwOnError?: boolean }
+): Promise<LibraryItem[]> {
+  try {
+    const res = await fetch(`${API_BASE_URL}${path}?limit=${limit}`);
+    if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
+    const data = (await res.json()) as { items?: any[] };
+    return (Array.isArray(data.items) ? data.items : []).map((item: any) => ({
+      id: item.slug,
+      slug: item.slug,
+      title: item.title,
+      subtitle: item.subtitle,
+      category: item.category,
+      durationMinutes: item.durationMinutes,
+      isPremium: item.isPremium,
+    }));
+  } catch (error) {
+    if (options.throwOnError) throw error;
+    return [];
+  }
 }
 
-export async function loadResourceRecentlyAdded(limit = 6): Promise<LibraryItem[]> {
-  const res = await fetch(`${API_BASE_URL}/api/resource/recently-added?limit=${limit}`);
-  const data = (await res.json()) as { items?: any[] };
-  return (Array.isArray(data.items) ? data.items : []).map((item: any) => ({
-    id: item.slug,
-    slug: item.slug,
-    title: item.title,
-    subtitle: item.subtitle,
-    category: item.category,
-    durationMinutes: item.durationMinutes,
-    isPremium: item.isPremium,
-  }));
+export async function loadResourceFeatured(
+  limit = 6,
+  options: { throwOnError?: boolean } = {}
+): Promise<LibraryItem[]> {
+  return loadResourceList('/api/resource/featured', limit, options);
 }
 
-export async function loadResourceRecommended(limit = 6): Promise<LibraryItem[]> {
-  const res = await fetch(`${API_BASE_URL}/api/resource/recommended?limit=${limit}`);
-  const data = (await res.json()) as { items?: any[] };
-  return (Array.isArray(data.items) ? data.items : []).map((item: any) => ({
-    id: item.slug,
-    slug: item.slug,
-    title: item.title,
-    subtitle: item.subtitle,
-    category: item.category,
-    durationMinutes: item.durationMinutes,
-    isPremium: item.isPremium,
-  }));
+export async function loadResourceRecentlyAdded(
+  limit = 6,
+  options: { throwOnError?: boolean } = {}
+): Promise<LibraryItem[]> {
+  return loadResourceList('/api/resource/recently-added', limit, options);
+}
+
+export async function loadResourceRecommended(
+  limit = 6,
+  options: { throwOnError?: boolean } = {}
+): Promise<LibraryItem[]> {
+  return loadResourceList('/api/resource/recommended', limit, options);
 }
 
 export async function searchResources(q?: string, type?: string, category?: string): Promise<LibraryItem[]> {

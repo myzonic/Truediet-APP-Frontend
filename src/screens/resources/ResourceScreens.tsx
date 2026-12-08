@@ -1,15 +1,14 @@
-import React,{useCallback,useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, FileText, Headphones, Heart, ListChecks, Mic, Play, Rss, Search, ShieldCheck, ShoppingCart, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, BookOpen, CalendarDays, ChevronRight, Clock3, FileText, Headphones, Heart, ListChecks, LockKeyhole, Mic, Play, Rss, Search, ShieldCheck, ShoppingCart, Sparkles } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { useLayoutMetrics, useResponsiveContentStyle } from '../../theme/responsive';
 import { allArticles } from '../../lib/learnContent';
 import { listRegistrations, registerForSession, unregisterFromSession, Registration } from '../../lib/registrations';
-import { hubItems, HubItem } from '../../lib/libraryContent';
-import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceBySlug, parseResourceSections, loadResourceFeatured, loadResourceRecommended, loadResourceRecentlyAdded, searchResources } from '../../lib/contentLibrary';
+import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, searchResources } from '../../lib/contentLibrary';
 import { loadSavedContent, ContentSummary, saveContent, unsaveContent } from '../../lib/content';
 import { listProgress, recordResourceView, completeResource, ResourceProgressItem } from '../../lib/resourceHub';
 
@@ -30,19 +29,67 @@ export function ResourcesHubScreen({navigation}:any){
   const [recently,setRecently]=useState<LibraryItem[]>([]);
   const [continueItems,setContinueItems]=useState<ResourceProgressItem[]>([]);
   const [loading,setLoading]=useState(true);
+  const [failed,setFailed]=useState<{library?:boolean;categories?:boolean;recommended?:boolean;recently?:boolean}>({});
+  const [reloadKey,setReloadKey]=useState(0);
   const { columnsFor, gridItemWidth, gutter } = useLayoutMetrics();
   const quickCols = columnsFor(2, 140);
   const quickWidth = gridItemWidth(quickCols);
-  useEffect(()=>{let active=true;Promise.all([loadLibrary('resource'),loadSavedContent(),loadResourceCategories(),loadResourceRecommended(),loadResourceRecentlyAdded()]).then(([i,s,c,r,rec])=>{if(active){setItems(i);setSaved(s);setCategories(c);setRecommended(r);setRecently(rec);}}).catch(()=>{/* keep whatever loaded*/}).finally(()=>{if(active)setLoading(false);});listProgress().then((p)=>{if(active)setContinueItems(p.continue.slice(0,3));}).catch(()=>{/* anonymous or offline */});return()=>{active=false;};},[]);
-  const ICONS:Record<string,any>={book:BookOpen,heart:Heart,shield:ShieldCheck,calendar:CalendarDays,headphones:Headphones};
-  const hub=hubItems.map((h:HubItem)=>({...h,icon:ICONS[h.icon]||BookOpen}));
-  const CategoryIcon = (icon?: string) => ICONS[icon || 'book'] || BookOpen;
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);
+    setFailed({});
+    // One failing section must not blank the whole hub, and an offline request
+    // must not be presented as an empty catalogue. Each request settles
+    // independently so its section can offer its own retry.
+    const settle=<T,>(promise:Promise<T>)=>promise.then((value)=>({value})).catch(()=>null);
+    Promise.all([
+      settle(loadLibrary('resource',{throwOnError:true})),
+      settle(loadSavedContent()),
+      settle(loadResourceCategories({throwOnError:true})),
+      settle(loadResourceRecommended(6,{throwOnError:true})),
+      settle(loadResourceRecentlyAdded(6,{throwOnError:true})),
+    ]).then(([library,savedItems,categoryItems,recommendedItems,recentlyItems])=>{
+      if(!active)return;
+      if(library)setItems(library.value);
+      if(savedItems)setSaved(savedItems.value);
+      if(categoryItems)setCategories(categoryItems.value);
+      if(recommendedItems)setRecommended(recommendedItems.value);
+      if(recentlyItems)setRecently(recentlyItems.value);
+      setFailed({
+        library:!library,
+        categories:!categoryItems,
+        recommended:!recommendedItems,
+        recently:!recentlyItems,
+      });
+    }).finally(()=>{if(active)setLoading(false);});
+    listProgress().then((p)=>{if(active)setContinueItems(p.continue.slice(0,3));}).catch(()=>{/* anonymous or offline */});
+    return()=>{active=false;};
+  },[reloadKey]);
+  const ICONS:Record<string,any>={book:BookOpen,heart:Heart,shield:ShieldCheck,calendar:CalendarDays,headphones:Headphones,cart:ShoppingCart};
   const featured=items.slice(0,6);
+  // A guide is shown once. With a small catalogue the newest and recommended
+  // lists overlap completely, which used to render the same cards three times.
+  const featuredSlugs=new Set(featured.map((i)=>i.slug));
+  const recommendedItems=recommended.filter((i)=>!featuredSlugs.has(i.slug));
+  const recommendedSlugs=new Set(recommendedItems.map((i)=>i.slug));
+  const recentlyItems=recently.filter((i)=>!featuredSlugs.has(i.slug)&&!recommendedSlugs.has(i.slug));
+  const retry=()=>setReloadKey((key)=>key+1);
+  const failedHint=<View style={s.stateCard} accessibilityRole="alert"><Text style={s.stateTitle}>We couldn't load this section.</Text><Text style={s.stateCopy}>Check your connection and try again.</Text><Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Try loading this section again" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable></View>;
+  const resourceCard=(item:LibraryItem)=><Pressable key={item.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug,title:item.title})} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle||'Guide'}`}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>;
+  const savedParams=(item:ContentSummary)=>{
+    switch(item.route){
+      case 'Article': return {articleId:item.id,title:item.title};
+      case 'MythDetail': return {mythId:String(item.id).replace(/^myth-/,''),claim:item.title};
+      case 'RecipeDetail': return {recipeId:String(item.id).replace(/^recipe-/,''),title:item.title};
+      default: return {slug:item.slug||item.id,title:item.title};
+    }
+  };
   const quickActions: { title: string; subtitle: string; icon: any; action: () => void }[] = [
     { title:'My Resources', subtitle:'Progress, plans, lists and saved items', icon:Heart, action:()=>navigation.navigate('MyResources') },
     { title:'Plan My Meals', subtitle:'Weekly meal plans and balanced plates', icon:CalendarDays, action:()=>navigation.navigate('MealPlans') },
     { title:'Grocery Lists', subtitle:'Build and tick off your shopping list', icon:ShoppingCart, action:()=>navigation.navigate('GroceryLists') },
     { title:'Nutrition Reference', subtitle:'Macros, micronutrients and food groups', icon:ShieldCheck, action:()=>navigation.navigate('NutritionReference') },
+    { title:'Blog & Articles', subtitle:'Current evidence-based education', icon:FileText, action:()=>navigation.navigate('Blog') },
     { title:'Webinars & Classes', subtitle:'Live and recorded nutrition classes', icon:Play, action:()=>navigation.navigate('Webinars') },
     { title:'Podcast', subtitle:'Nutrition conversations with context', icon:Headphones, action:()=>navigation.navigate('Podcast') },
   ];
@@ -55,103 +102,99 @@ export function ResourcesHubScreen({navigation}:any){
   ];
   return <Shell navigation={navigation}>
     <Text style={s.eyebrow}>RESOURCES</Text>
-    <Text style={s.title}>Practical guidance to return to.</Text>
+    <Text style={s.title} accessibilityRole="header">Practical guidance to return to.</Text>
     <Text style={s.copy}>Evidence-based guides, tools, and learning resources for everyday nutrition decisions.</Text>
-    <Pressable style={s.searchBar} onPress={()=>navigation.navigate('ResourceSearch')}><Search size={18} color={colors.muted}/><Text style={s.searchText}>Search resources, guides, tools…</Text></Pressable>
-    <Pressable style={s.savedBar} onPress={()=>navigation.navigate('SavedContent')}><Heart size={16} color={colors.deepTeal}/><Text style={s.savedBarText}>Saved resources</Text><Text style={s.savedBarCount}>{saved.length}</Text></Pressable>
+    <Pressable style={s.searchBar} onPress={()=>navigation.navigate('ResourceSearch')} accessibilityRole="button" accessibilityLabel="Search resources, guides and tools"><Search size={18} color={colors.muted}/><Text style={s.searchText}>Search resources, guides, tools…</Text></Pressable>
+    <Pressable style={s.savedBar} onPress={()=>navigation.navigate('SavedContent')} accessibilityRole="button" accessibilityLabel={`Saved resources. ${saved.length} saved`}><Heart size={16} color={colors.deepTeal}/><Text style={s.savedBarText}>Saved resources</Text><Text style={s.savedBarCount}>{saved.length}</Text></Pressable>
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Featured Resources</Text>
+      <Text style={s.sectionTitle} accessibilityRole="header">Featured Resources</Text>
       <Text style={s.sectionSub}>Hand-picked guides from the True Diet library.</Text>
-      {loading ? <Text style={s.hint}>Loading resources…</Text> : featured.length===0 ? <Text style={s.hint}>No resources are published yet.</Text> : featured.map((item:LibraryItem)=><Pressable key={item.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug})}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>)}
+      {loading ? <Text style={s.hint}>Loading resources…</Text> : failed.library ? failedHint : featured.length===0 ? <Text style={s.hint}>No resources are published yet.</Text> : featured.map(resourceCard)}
     </View>
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Quick Actions</Text>
-      <View style={[s.quickGrid,{ gap: gutter }]}>{quickActions.map((q)=>(<Pressable key={q.title} style={[s.quickItem,{ width: quickWidth, flexBasis: 'auto', flexGrow: 0 }]} onPress={q.action}><View style={s.quickIcon}><q.icon size={20} color={colors.deepTeal}/></View><View style={s.quickBody}><Text style={s.quickTitle}>{q.title}</Text><Text style={s.quickSub}>{q.subtitle}</Text></View></Pressable>))}</View>
+      <Text style={s.sectionTitle} accessibilityRole="header">Quick Actions</Text>
+      <View style={[s.quickGrid,{ gap: gutter }]}>{quickActions.map((q)=>(<Pressable key={q.title} style={({pressed})=>[s.quickItem,{ width: quickWidth, flexBasis: 'auto', flexGrow: 0 },pressed&&s.pressed]} onPress={q.action} accessibilityRole="button" accessibilityLabel={`${q.title}. ${q.subtitle}`}><View style={s.quickIcon}><q.icon size={20} color={colors.deepTeal}/></View><View style={s.quickBody}><Text style={s.quickTitle}>{q.title}</Text><Text style={s.quickSub}>{q.subtitle}</Text></View></Pressable>))}</View>
     </View>
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Browse Categories</Text>
-      {categories.length===0 ? <Text style={s.hint}>Categories are loading.</Text> : <View style={s.categoryGrid}>{categories.map((c:ResourceCategory)=>{ const Icon = ICONS[c.icon || 'book'] || BookOpen; return <Pressable key={c.slug} style={s.categoryCard} onPress={()=>navigation.navigate('ResourceCategory',{category:c.slug})}><View style={s.categoryIcon}><Icon size={20} color={colors.deepTeal}/></View><View style={s.rowText}><Text style={s.categoryTitle}>{c.title}</Text><Text style={s.categorySub}>{c.description}</Text></View><ChevronRight size={18} color={colors.muted}/></Pressable>; })}</View>}
+      <Text style={s.sectionTitle} accessibilityRole="header">Browse Categories</Text>
+      {loading ? <Text style={s.hint}>Loading categories…</Text> : failed.categories ? failedHint : categories.length===0 ? <Text style={s.hint}>No categories are available yet.</Text> : <View style={s.categoryGrid}>{categories.map((c:ResourceCategory)=>{ const Icon = ICONS[c.icon || 'book'] || BookOpen; return <Pressable key={c.slug} style={({pressed})=>[s.categoryCard,pressed&&s.pressed]} onPress={()=>navigation.navigate('ResourceCategory',{category:c.slug,title:c.title})} accessibilityRole="button" accessibilityLabel={`${c.title}. ${c.description}`}><View style={s.categoryIcon}><Icon size={20} color={colors.deepTeal}/></View><View style={s.rowText}><Text style={s.categoryTitle}>{c.title}</Text><Text style={s.categorySub}>{c.description}</Text></View><ChevronRight size={18} color={colors.muted}/></Pressable>; })}</View>}
     </View>
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Practical Tools</Text>
-      {tools.map((t)=>(<Pressable key={t.title} style={s.card} onPress={t.action}><View style={s.cardHead}><View style={s.rowIcon}><t.icon size={20} color={colors.deepTeal}/></View><ChevronRight size={18} color={colors.muted}/></View><Text style={s.cardTitle}>{t.title}</Text><Text style={s.cardSummary}>{t.subtitle}</Text></Pressable>))}
+      <Text style={s.sectionTitle} accessibilityRole="header">Practical Tools</Text>
+      {tools.map((t)=>(<Pressable key={t.title} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={t.action} accessibilityRole="button" accessibilityLabel={`${t.title}. ${t.subtitle}`}><View style={s.cardHead}><View style={s.rowIcon}><t.icon size={20} color={colors.deepTeal}/></View><ChevronRight size={18} color={colors.muted}/></View><Text style={s.cardTitle}>{t.title}</Text><Text style={s.cardSummary}>{t.subtitle}</Text></Pressable>))}
     </View>
+    {(loading || failed.recommended || recommendedItems.length>0) && <View style={s.section}>
+      <Text style={s.sectionTitle} accessibilityRole="header">Recommended Resources</Text>
+      {loading ? <Text style={s.hint}>Loading recommendations…</Text> : failed.recommended ? failedHint : recommendedItems.map(resourceCard)}
+    </View>}
+    {(loading || failed.recently || recentlyItems.length>0) && <View style={s.section}>
+      <Text style={s.sectionTitle} accessibilityRole="header">Recently Added</Text>
+      {loading ? <Text style={s.hint}>Loading recent resources…</Text> : failed.recently ? failedHint : recentlyItems.map(resourceCard)}
+    </View>}
     <View style={s.section}>
-      <Text style={s.sectionTitle}>Recommended Resources</Text>
-      {loading ? <Text style={s.hint}>Loading recommendations…</Text> : recommended.map((item:LibraryItem)=><Pressable key={item.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug})}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>)}
-    </View>
-    <View style={s.section}>
-      <Text style={s.sectionTitle}>Recently Added</Text>
-      {loading ? <Text style={s.hint}>Loading recent resources…</Text> : recently.map((item:LibraryItem)=><Pressable key={item.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug})}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>)}
-    </View>
-    <View style={s.section}>
-      <Text style={s.sectionTitle}>My Saved Resources</Text>
-      {saved.length===0 ? <Text style={s.hint}>Nothing saved yet. Tap save on any resource to keep it here.</Text> : saved.map((item:ContentSummary)=><Pressable key={item.id} style={s.card} onPress={()=>navigation.navigate(item.route||'ResourceDetail',{title:item.title,slug:item.slug||item.id})}><Text style={s.label}>{(item.type||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text></Pressable>)}
+      <Text style={s.sectionTitle} accessibilityRole="header">My Saved Resources</Text>
+      {saved.length===0 ? <Text style={s.hint}>Nothing saved yet. Tap save on any resource to keep it here.</Text> : saved.map((item:ContentSummary)=><Pressable key={item.id} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate(item.route||'ResourceDetail',savedParams(item))} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle||''}`}><Text style={s.label}>{(item.type||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text></Pressable>)}
     </View>
     {continueItems.length>0 && <View style={s.section}>
-      <Text style={s.sectionTitle}>Continue Where You Left Off</Text>
-      {continueItems.map((p)=><Pressable key={p.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:p.slug})}><Text style={s.label}>{p.type.toUpperCase()}</Text><Text style={s.cardTitle}>{p.title}</Text><Text style={s.cardSummary}>{p.progress}% explored</Text></Pressable>)}
+      <Text style={s.sectionTitle} accessibilityRole="header">Continue Where You Left Off</Text>
+      {continueItems.map((p)=><Pressable key={p.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('ResourceDetail',{slug:p.slug,title:p.title})} accessibilityRole="button" accessibilityLabel={`${p.title}. ${p.progress}% explored`}><Text style={s.label}>{p.type.toUpperCase()}</Text><Text style={s.cardTitle}>{p.title}</Text><Text style={s.cardSummary}>{p.progress}% explored</Text></Pressable>)}
     </View>}
   </Shell>;
 }
 
 export function ResourceDetailScreen({navigation,route}:any){
-  const slug=route?.params?.slug as string|undefined;
+  const slug=typeof route?.params?.slug==='string'?route.params.slug.trim():'';
   const fallbackTitle=route?.params?.title||'A practical nutrition guide.';
   const fallbackCopy='Use this evidence-based resource at your own pace. It is designed to help you build understanding, not follow rigid food rules.';
-  const fallbackSections=[
-    ['Start with understanding','Before changing anything, get curious about what you already do and why. Awareness is the foundation of change.'],
-    ['Make it flexible','Adapt every suggestion to your culture, budget, preferences and schedule. There is no single correct way.'],
-    ['Focus on addition','Think about what you can include — more plants, protein, fluids and sleep — rather than what to remove.'],
-    ['Return often','This guide is meant to be revisited. Understanding builds gradually, and reminders help.'],
-  ];
   const [resource,setResource]=useState<(LibraryItem & { body?: string }) | null>(null);
-  const [status,setStatus]=useState<'idle'|'loading'|'loaded'|'error'|'locked'>(slug?'loading':'idle');
+  const [status,setStatus]=useState<'loading'|'loaded'|'not_found'|'error'|'locked'>(slug?'loading':'not_found');
   const [reloadKey,setReloadKey]=useState(0);
   const [saving,setSaving]=useState(false);
   const [saved,setSaved]=useState(false);
   const [finishing,setFinishing]=useState(false);
   const [done,setDone]=useState(false);
+  const savingRef=useRef(false);
+  const finishingRef=useRef(false);
   const title=resource?.title||fallbackTitle;
   const savedId=slug||`resource-${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`;
-  const bodySections=parseResourceSections(resource?.body,resource?.subtitle);
-  const sections=bodySections.length?bodySections:fallbackSections.map(([heading,body])=>({heading,body}));
+  // Only the body that actually exists is rendered. The old generic fallback
+  // sections invented a four-part guide for resources that have no body yet.
+  const sections=parseResourceSections(resource?.body,resource?.subtitle);
 
   useEffect(()=>{
     let active=true;
     setDone(false);
     setResource(null);
+    setSaved(false);
 
     if(!slug){
-      setStatus('idle');
-      loadSavedContent().then((items)=>{if(active)setSaved(items.some((item)=>item.id===savedId||item.slug===savedId));}).catch(()=>undefined);
+      setStatus('not_found');
       return()=>{active=false;};
     }
 
     setStatus('loading');
     (async()=>{
-      try{
-        const loaded=await loadResourceBySlug(slug);
-        if(!active)return;
-        if(!loaded){
-          setStatus('error');
-          return;
-        }
-        setResource(loaded);
+      const result=await loadResourceDetail(slug);
+      if(!active)return;
+      if(result.status==='loaded'){
+        setResource(result.resource);
         setStatus('loaded');
         recordResourceView(slug);
-        const items=await loadSavedContent();
+        const items=await loadSavedContent().catch(()=>[]);
         if(active)setSaved(items.some((item)=>item.id===savedId||item.slug===savedId));
-      }catch(e:any){
-        if(active)setStatus(e?.code==='payment_required'?'locked':'error');
+        return;
       }
+      setStatus(result.status==='locked'?'locked':result.status==='not_found'?'not_found':'error');
     })();
 
     return()=>{active=false;};
   },[slug,reloadKey]);
 
   const onSave=async()=>{
-    if(saving||status==='loading'||status==='error'||status==='locked')return;
+    // The ref blocks a second tap that lands before React re-renders the
+    // disabled button, so one resource can never be saved twice.
+    if(savingRef.current||status!=='loaded'||!resource)return;
+    savingRef.current=true;
     setSaving(true);
     try{
       if(saved){
@@ -166,12 +209,14 @@ export function ResourceDetailScreen({navigation,route}:any){
     }catch(e:any){
       Alert.alert(saved?'Could not remove':'Could not save',e?.message||'Please try again.');
     }finally{
+      savingRef.current=false;
       setSaving(false);
     }
   };
 
   const onFinish=async()=>{
-    if(!slug||finishing||done)return;
+    if(!slug||finishingRef.current||done)return;
+    finishingRef.current=true;
     setFinishing(true);
     try{
       await completeResource(slug);
@@ -180,45 +225,60 @@ export function ResourceDetailScreen({navigation,route}:any){
     }catch(e:any){
       Alert.alert('Could not update',e?.message||'Please sign in and try again.');
     }finally{
+      finishingRef.current=false;
       setFinishing(false);
     }
   };
 
   return <Shell navigation={navigation}>
-    <Text style={s.eyebrow}>RESOURCE</Text>
+    <Text style={s.eyebrow}>{status==='locked'?'PREMIUM RESOURCE':'RESOURCE'}</Text>
     {status==='loading'?<>
-      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      <Text style={s.title} accessibilityRole="header">{fallbackTitle}</Text>
       <View style={s.loadingRow}>
         <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this resource"/>
         <Text style={s.hint}>Loading this resource…</Text>
       </View>
-    </>:status==='error'?<View style={s.stateCard} accessibilityRole="alert">
+    </>:status==='not_found'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>This resource isn't available.</Text>
+      <Text style={s.stateCopy}>It may have been removed, or the link may be out of date. Go back to the library to keep browsing.</Text>
+      <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to the resource library" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
+        <Text style={s.retryText}>Back to library</Text>
+      </Pressable>
+    </View>:status==='error'?<View style={s.stateCard} accessibilityRole="alert">
       <Text style={s.stateTitle}>We couldn't load this resource.</Text>
       <Text style={s.stateCopy}>Please check your connection and try again, or go back to the library.</Text>
       <Pressable onPress={()=>setReloadKey((key)=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load this resource" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
         <Text style={s.retryText}>Try again</Text>
       </Pressable>
-    </View>:status==='locked'?<View style={s.stateCard} accessibilityRole="alert">
-      <Text style={s.stateTitle}>This resource needs a membership.</Text>
-      <Text style={s.stateCopy}>Premium resources are included with an active True Diet membership. Go back to the library to continue with free guides.</Text>
-      <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to the resource library" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
-        <Text style={s.retryText}>Back to library</Text>
-      </Pressable>
-    </View>:<>
+    </View>:status==='locked'?<>
+      <Text style={s.title} accessibilityRole="header">{fallbackTitle}</Text>
+      <View style={s.stateCard}>
+        <LockKeyhole size={30} color={colors.deepTeal}/>
+        <Text style={s.stateTitle}>This resource is part of True Diet membership.</Text>
+        <Text style={s.stateCopy}>Upgrade to open the full resource and the rest of the premium library. Free guides stay available without a membership.</Text>
+        <Pressable onPress={()=>navigation.navigate('FreePremium')} accessibilityRole="button" accessibilityLabel="View membership options" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+          <Text style={s.ctaText}>View membership options</Text>
+        </Pressable>
+        <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to the resource library" style={({pressed})=>[s.link,pressed&&s.pressed]}>
+          <Text style={s.linkText}>Back to library</Text>
+        </Pressable>
+      </View>
+    </>:<>
       <Text style={s.title} accessibilityRole="header">{title}</Text>
       {resource?.category?<Text style={s.meta}>{resource.category}</Text>:null}
       <Text style={s.copy}>{resource?.subtitle||fallbackCopy}</Text>
-      <View style={s.callout}>
+      {sections.length>0?<View style={s.callout}>
         <Text style={s.calloutLabel}>HOW TO USE THIS</Text>
         <Text style={s.calloutText}>Read a section at a time. Notice what feels realistic for your life, and start there — small, steady steps are easier to keep.</Text>
-      </View>
+      </View>:null}
       {sections.map((item,index)=>
         <View key={`${item.heading}-${index}`} style={s.section}>
           <Text style={s.sectionTitle} accessibilityRole="header">{item.heading}</Text>
           <Text style={s.sectionText}>{item.body}</Text>
         </View>
       )}
-      <Pressable
+      <Text style={s.disclaimer}>True Diet provides education, not diagnosis or medical nutrition therapy.</Text>
+      {resource?<Pressable
         style={({pressed})=>[s.cta,saved&&s.doneStyle,saving&&{opacity:0.6},pressed&&!saving&&s.pressed]}
         disabled={saving}
         onPress={onSave}
@@ -227,8 +287,8 @@ export function ResourceDetailScreen({navigation,route}:any){
         accessibilityState={{disabled:saving,selected:saved}}
       >
         <Text style={[s.ctaText,saved&&{color:colors.deepTeal}]}>{saving?'Saving…':saved?'Saved ✓':'Save Resource'}</Text>
-      </Pressable>
-      {slug&&status==='loaded'?<Pressable
+      </Pressable>:null}
+      {resource&&slug?<Pressable
         style={({pressed})=>[s.cta,s.doneStyle,(finishing||done)&&{opacity:0.6},pressed&&!finishing&&!done&&s.pressed]}
         disabled={finishing||done}
         onPress={onFinish}
@@ -387,4 +447,4 @@ export function PodcastDetailScreen({navigation,route}:any){
   return <Shell navigation={navigation}><Text style={s.eyebrow}>PODCAST EPISODE</Text><Text style={s.title}>{title}</Text><Text style={s.meta}>{meta}</Text><View style={s.callout}><Text style={s.calloutLabel}>EPISODE NOTES</Text><Text style={s.calloutText}>A calm, practical conversation about how nutrition information reaches us, why simple messages spread, and how to think about food with more context.</Text></View>{[['Key takeaways','Nutrition claims are easier to repeat than to verify. Look for the broader evidence, not a single headline.'],['Related resources','Pair this episode with the Myths & Misinformation topic in the Learn library.'],['Listen','Open the episode link below to listen on its published platform.']].map(([h,b])=><View key={h} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>)}<Pressable style={s.cta} onPress={openListen}><Text style={s.ctaText}>Open Listen Link</Text></Pressable></Shell>;
 }
 
-const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'}});
+const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'},disclaimer:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:22}});
