@@ -181,6 +181,39 @@ export async function loadArticle(slugOrId: string): Promise<LearnArticle | null
   return null;
 }
 
+export type ArticleLoadResult =
+  | { status: 'loaded'; article: LearnArticle; category?: string; isPremium: boolean }
+  | { status: 'locked'; isPremium: true }
+  | { status: 'not_found' }
+  | { status: 'error'; message: string };
+
+/**
+ * Loads one article from the detail endpoint, which is also the only endpoint
+ * that enforces premium entitlement. A 403 is reported as `locked` so the
+ * screen can show the membership state without ever receiving the body.
+ */
+export async function loadArticleDetail(slugOrId: string): Promise<ArticleLoadResult> {
+  const value = slugOrId.trim();
+  if (!value) return { status: 'not_found' };
+  const slug = value.startsWith('article-') ? value : `article-${value}`;
+
+  try {
+    const res = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(slug)}`);
+    const item = res?.item;
+    if (!item) return { status: 'not_found' };
+    return {
+      status: 'loaded',
+      article: toArticle({ ...item, body: item.body || '' }),
+      category: item.category,
+      isPremium: Boolean(item.isPremium),
+    };
+  } catch (error: any) {
+    if (error?.status === 403) return { status: 'locked', isPremium: true };
+    if (error?.status === 404) return { status: 'not_found' };
+    return { status: 'error', message: error?.message || 'Could not load this article.' };
+  }
+}
+
 // ---------------------------------------------------------------- myths
 export async function loadMyths(): Promise<Myth[]> {
   try {

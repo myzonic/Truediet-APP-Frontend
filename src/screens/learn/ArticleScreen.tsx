@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
-import { ArrowLeft, Bookmark } from 'lucide-react-native';
+import { ArrowLeft, Bookmark, LockKeyhole } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { useResponsiveContentStyle } from '../../theme/responsive';
 import { findArticle, findArticleByTitle, LearnArticle } from '../../lib/learnContent';
-import { clearContentCache, loadArticle } from '../../lib/contentLibrary';
+import { loadArticleDetail } from '../../lib/contentLibrary';
 import { loadSavedContent, saveContent, unsaveContent } from '../../lib/content';
 
 const Section = ({ heading, body }: { heading: string; body: string }) => (
@@ -30,9 +30,13 @@ export default function ArticleScreen({ navigation, route }: any) {
   const [topicTitle, setTopicTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [offlineCopy, setOfflineCopy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const savingRef = useRef(false);
   const contentStyle = useResponsiveContentStyle(s.content);
 
   useEffect(() => {
@@ -41,41 +45,55 @@ export default function ArticleScreen({ navigation, route }: any) {
 
     setLoading(true);
     setLoadFailed(false);
+    setNotFound(false);
+    setLocked(false);
+    setOfflineCopy(false);
     setArticle(null);
     setSaved(false);
 
-    if (reloadKey > 0) clearContentCache();
-
     (async () => {
       try {
-        const fromDb = await loadArticle(params.articleId || params.title || '');
+        const result = await loadArticleDetail(params.articleId || params.title || '');
         if (!active) return;
 
-        if (!fromDb && !localMatch) {
-          setArticle(null);
-          setLoadFailed(true);
+        // 403 from the detail endpoint: the body stays on the server. Never
+        // fall back to the embedded copy here, or entitlement would be bypassed.
+        if (result.status === 'locked') {
+          setLocked(true);
+          setTopicTitle(params.title || localMatch?.article.title || '');
           return;
         }
 
-        const nextArticle = fromDb || localMatch!.article;
-        const nextTopicTitle = params.category || localMatch?.topic.title || '';
+        // 404 or a network/server failure may fall back to the verified
+        // embedded article, but only when one exists for these params.
+        const nextArticle =
+          result.status === 'loaded'
+            ? result.article
+            : localMatch?.article ?? null;
+
+        if (!nextArticle) {
+          if (result.status === 'not_found') setNotFound(true);
+          else setLoadFailed(true);
+          return;
+        }
 
         setArticle(nextArticle);
-        setTopicTitle(nextTopicTitle);
+        setTopicTitle(
+          params.category ||
+          (result.status === 'loaded' ? result.category : localMatch?.topic.title) ||
+          ''
+        );
+        if (result.status === 'error') setOfflineCopy(true);
 
-        const savedItems = await loadSavedContent();
-        if (!active) return;
-        setSaved(isSaved(savedItems, savedIdFor(nextArticle)));
+        const savedItems = await loadSavedContent().catch(() => []);
+        if (active) setSaved(isSaved(savedItems, savedIdFor(nextArticle)));
       } catch {
         if (!active) return;
-        // The embedded article is already verified local content. Use it when
-        // the network/saved API fails, but never substitute a different article.
         if (localMatch) {
           setArticle(localMatch.article);
           setTopicTitle(params.category || localMatch.topic.title);
-          setLoadFailed(false);
+          setOfflineCopy(true);
         } else {
-          setArticle(null);
           setLoadFailed(true);
         }
       } finally {
@@ -89,7 +107,10 @@ export default function ArticleScreen({ navigation, route }: any) {
   }, [params.articleId, params.title, params.category, reloadKey]);
 
   const onToggleSave = async () => {
-    if (saving || !article) return;
+    // The ref blocks a second tap that lands before React re-renders the
+    // disabled button, so one article can never be saved twice.
+    if (savingRef.current || !article) return;
+    savingRef.current = true;
 
     const savedId = savedIdFor(article);
     const wasSaved = saved;
@@ -113,6 +134,7 @@ export default function ArticleScreen({ navigation, route }: any) {
     } catch (e: any) {
       Alert.alert(wasSaved ? 'Could not remove' : 'Could not save', e?.message || 'Please try again.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -124,6 +146,39 @@ export default function ArticleScreen({ navigation, route }: any) {
           <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading article" />
           <Text style={s.loadingText}>Loading article…</Text>
         </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (locked) {
+    return (
+      <SafeAreaView style={s.safe}>
+        <ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle}>
+          <Pressable
+            style={({ pressed }) => [s.back, pressed && s.pressed]}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={8}
+          >
+            <ArrowLeft size={22} color={colors.text} />
+          </Pressable>
+          <Text style={s.eyebrow}>PREMIUM ARTICLE</Text>
+          <Text style={s.title} accessibilityRole="header">{topicTitle || 'This article'}</Text>
+          <View style={s.stateCard}>
+            <LockKeyhole size={30} color={colors.deepTeal} />
+            <Text style={s.stateTitle}>This article is part of True Diet membership.</Text>
+            <Text style={s.stateCopy}>Upgrade to read the full article and the rest of the premium library. Your saved articles stay in your library.</Text>
+            <Pressable
+              style={({ pressed }) => [s.lockCta, pressed && s.pressed]}
+              onPress={() => navigation.navigate('FreePremium')}
+              accessibilityRole="button"
+              accessibilityLabel="View membership options"
+            >
+              <Text style={s.lockCtaText}>View membership options</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -143,7 +198,7 @@ export default function ArticleScreen({ navigation, route }: any) {
           </Pressable>
           <View style={s.stateCard} accessibilityRole="alert">
             <Text style={s.stateTitle}>
-              {loadFailed ? "We couldn't load this article." : 'Article not found.'}
+              {notFound ? 'Article not found.' : "We couldn't load this article."}
             </Text>
             <Text style={s.stateCopy}>Please try again or go back to your previous screen.</Text>
             <Pressable
@@ -172,16 +227,25 @@ export default function ArticleScreen({ navigation, route }: any) {
         >
           <ArrowLeft size={22} color={colors.text} />
         </Pressable>
-        <Text style={s.eyebrow}>{topicTitle.toUpperCase()}</Text>
+        {topicTitle ? <Text style={s.eyebrow}>{topicTitle.toUpperCase()}</Text> : null}
         <Text style={s.title} accessibilityRole="header">{article.title}</Text>
         <Text style={s.meta}>{article.readTime} read</Text>
-        <View style={s.summary}>
-          <Text style={s.summaryLabel}>IN SHORT</Text>
-          <Text style={s.summaryText}>{article.summary}</Text>
-        </View>
-        {article.sections.map((sec, index) => (
-          <Section key={`${sec.heading}-${index}`} heading={sec.heading} body={sec.body} />
-        ))}
+        {offlineCopy ? (
+          <Text style={[s.meta, { color: colors.orangeInk }]}>Showing the saved copy. Live content could not be loaded.</Text>
+        ) : null}
+        {article.summary ? (
+          <View style={s.summary}>
+            <Text style={s.summaryLabel}>IN SHORT</Text>
+            <Text style={s.summaryText}>{article.summary}</Text>
+          </View>
+        ) : null}
+        {article.sections.length ? (
+          article.sections.map((sec, index) => (
+            <Section key={`${sec.heading}-${index}`} heading={sec.heading} body={sec.body} />
+          ))
+        ) : (
+          <Text style={[s.sectionBody, { marginTop: 24 }]}>The full article is not available right now. Please try again later.</Text>
+        )}
         <Pressable
           style={({ pressed }) => [s.save, pressed && !saving && s.pressed]}
           onPress={onToggleSave}
@@ -228,8 +292,10 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.82 },
   disclaimer: { fontFamily: 'Roboto', fontSize: 10, lineHeight: 16, color: colors.textSecondary, marginTop: 18 },
   stateCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 24, alignItems: 'center' },
-  stateTitle: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  stateTitle: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 12 },
   stateCopy: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 },
   retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  lockCta: { minHeight: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.deepTeal, paddingHorizontal: 20, marginTop: 18 },
+  lockCtaText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: '#fff', textAlign: 'center' },
 });
