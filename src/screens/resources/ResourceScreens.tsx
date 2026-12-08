@@ -276,8 +276,32 @@ export function NutritionReferenceScreen({navigation}:any){
 }
 
 export function BlogScreen({navigation}:any){
-  const articles=allArticles().slice(0,9);
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>BLOG & ARTICLES</Text><Text style={s.title}>Current nutrition, clearly explained.</Text><Text style={s.copy}>Research context, practical education, and thoughtful answers to nutrition questions.</Text><View style={s.list}>{articles.map(({topic,article})=><Pressable key={article.id} style={s.card} onPress={()=>navigation.navigate('Article',{articleId:article.id,title:article.title,category:topic.title})}><Text style={s.label}>{topic.title.toUpperCase()}</Text><Text style={s.cardTitle}>{article.title}</Text><Text style={s.cardSummary}>{article.summary}</Text><Text style={s.read}>{article.readTime} read</Text></Pressable>)}</View></Shell>;
+  // Every article in the verified library, not an arbitrary first nine: the
+  // page is the blog index and the list already scrolls.
+  const articles=allArticles();
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>BLOG & ARTICLES</Text>
+    <Text style={s.title} accessibilityRole="header">Current nutrition, clearly explained.</Text>
+    <Text style={s.copy}>Research context, practical education, and thoughtful answers to nutrition questions.</Text>
+    {articles.length===0?<Text style={s.hint}>No articles are available right now. Please check back soon.</Text>:null}
+    <View style={s.list}>
+      {articles.map(({topic,article})=>(
+        <Pressable
+          key={article.id}
+          style={({pressed})=>[s.card,pressed&&s.pressed]}
+          onPress={()=>navigation.navigate('Article',{articleId:article.id,title:article.title,category:topic.title})}
+          accessibilityRole="button"
+          accessibilityLabel={`${article.title}. ${topic.title}. ${article.readTime} read`}
+          accessibilityHint="Opens the article"
+        >
+          <Text style={s.label}>{topic.title.toUpperCase()}</Text>
+          <Text style={s.cardTitle}>{article.title}</Text>
+          <Text style={s.cardSummary}>{article.summary}</Text>
+          <Text style={s.read}>{article.readTime} read</Text>
+        </Pressable>
+      ))}
+    </View>
+  </Shell>;
 }
 
 
