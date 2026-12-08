@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getSession, signOut, updateName } from '../lib/auth-service';
+import { clearPendingTracking, flushPendingTracking } from '../lib/track';
 import { setUnauthorizedHandler } from '../lib/api-client';
 import { ensurePushRegistered, unregisterDevice } from '../lib/notifications';
 import { navigationRef } from '../navigation/ref';
@@ -110,6 +111,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const onChange = (state: AppStateStatus) => {
       if (state !== 'active') return;
+      // A member returning to the app with a restored connection replays any
+      // tracking actions that were parked while offline.
+      void flushPendingTracking().catch(() => undefined);
       if (Date.now() - lastCheck.current < FOREGROUND_REFRESH_MS) return;
       fetchSession();
     };
@@ -133,6 +137,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         // navigation not ready yet - next launch will pick the right route
       }
+      // The session that parked these entries is gone now; never replay them
+      // against somebody else's account.
+      void clearPendingTracking();
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -154,6 +161,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       everSignedIn.current = false;
       setUser(null);
       setSession(null);
+      try {
+        await clearPendingTracking();
+      } catch {
+        // clearing a local queue must never block sign-out
+      }
       await SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined);
     }
   };

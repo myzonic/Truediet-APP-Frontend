@@ -67,6 +67,13 @@ type ApiOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   headers?: Record<string, string>;
+  /**
+   * A 401 is an expected outcome that the calling screen renders itself (for
+   * example an anonymous visitor opening a premium guide). Skip the global
+   * "session expired" reset so the screen can show its sign-in state instead
+   * of being yanked back to onboarding.
+   */
+  skipUnauthorizedHandler?: boolean;
 };
 
 export async function apiFetch<T = any>(path: string, options: ApiOptions = {}): Promise<T> {
@@ -86,7 +93,7 @@ export async function apiFetch<T = any>(path: string, options: ApiOptions = {}):
   const data = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
-    if (response.status === 401 && !AUTH_401_IS_LOCAL.has(path)) {
+    if (response.status === 401 && !options.skipUnauthorizedHandler && !AUTH_401_IS_LOCAL.has(path)) {
       // A protected request was rejected: the session is gone (expired or
       // revoked elsewhere). Auth endpoints are excluded because their 401s
       // are expected and handled by the calling screen.

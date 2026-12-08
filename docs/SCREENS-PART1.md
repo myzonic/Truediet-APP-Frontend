@@ -19,7 +19,7 @@ exist, it is flagged — no content invented. Exact copy is quoted from source.
 | 10 | Home Dashboard | `Home` | `screens/home/HomeScreen.tsx` | real |
 | 11 | Education Hub | `Learn` | `screens/learn/LearnScreen.tsx` | real |
 | 12 | Article Detail | `Article` | `screens/main/PlaceholderScreens.tsx` | placeholder only |
-| 13 | Resource Detail | `ResourceDetail` | `screens/extended/ExtendedScreens.tsx` | template |
+| 13 | Resource Detail | `ResourceDetail` | `screens/resources/ResourceScreens.tsx` | real (moved to Screen 24) |
 | 14 | Recipe Discovery | `Recipes` | `screens/core/CoreFeatureScreens.tsx` | real (hardcoded) |
 | 15 | Recipe Details | `RecipeDetail` | `screens/core/CoreFeatureScreens.tsx` | real (params) |
 | 16 | Food Diary | `Track` + `MealLog` | `screens/track/TrackScreen.tsx`, `screens/track/MealLogScreen.tsx` | real (data hardcoded) |
@@ -251,14 +251,21 @@ loading/empty/error; health-content disclaimer.
 
 ---
 
-## Screen 13 — Resource Detail
-**Route / file:** `ResourceDetail` · `ExtendedScreens.tsx` (template).
+## Screen 13 — Resource Detail (implemented as Screen 24 of Part 2)
 
-**Exact content:** eyebrow `RESOURCE` · title `A practical nutrition guide.` · copy "Use this
-evidence-based resource at your own pace. It is designed to help you build understanding, not
-follow rigid food rules." · CTA `Save Resource` -> "Coming soon" alert.
-**API (required):** `GET /api/resources/:id`, `POST /api/saved`. **DB:** content, `saved_items`.
-**Acceptance tests:** real resource content; save persists; back works.
+**Route / file:** `ResourceDetail` → `src/screens/resources/ResourceScreens.tsx` (`ResourceDetailScreen`).
+
+**Note:** the resource library was built after the original screen list was written, so the
+original placeholder-era Screen 13 wording below is kept only as history; the implemented
+Resource Detail is **Part 2, Screen 24 — Resource Library**.
+
+**Exact content:** eyebrow `RESOURCE` · title from the resource slug · copy fallback `A
+practical nutrition guide.` · copy fallback `Use this evidence-based resource at your own
+pace. It is designed to help you build understanding, not follow rigid food rules.` · CTA
+`Save Resource` -> save + confirmation.
+**API (required):** `GET /api/content/:slug`, `POST /api/saved`. **DB:** content, `saved_items`.
+**Acceptance tests:** real resource content; save persists; back works. Premium guide without
+entitlement -> `403 premium_required` lock state; anonymous -> `401` sign-in state.
 
 ---
 

@@ -107,11 +107,187 @@ function weekStartFromNow(date: Date, N: number): Date {
   return d;
 }
 
+// =====================================================================
+// Offline -> online auto-sync.
+//
+// Logging a meal or a water amount while offline writes to AsyncStorage and
+// parks the action in a small queue. The queue is replayed against the API as
+// soon as a tracking screen asks for fresh data (or after a successful write),
+// so nothing entered offline is ever lost. Reads fall back to local storage
+// only while the network is down; once online, the server is the source of
+// truth again.
+// =====================================================================
+
+const PENDING_TRACKING_KEY = 'truediet.pending_tracking.v1';
+
+type PendingMealOp = {
+  id: string;
+  kind: 'meal';
+  createdAt: string;
+  mealType: MealType;
+  description: string;
+  notes?: string | null;
+  source?: 'manual' | 'voice';
+  loggedAt: string;
+};
+
+type PendingWaterOp = {
+  id: string;
+  kind: 'water';
+  createdAt: string;
+  amountMl: number;
+  loggedAt: string;
+};
+
+type PendingTrackingOp = PendingMealOp | PendingWaterOp;
+
+/** Serialize queue reads/writes so concurrent writes cannot clobber each other. */
+let pendingLock: Promise<unknown> = Promise.resolve();
+
+function withPendingLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = pendingLock.then(task, task);
+  pendingLock = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+async function readPendingTracking(): Promise<PendingTrackingOp[]> {
+  const raw = await AsyncStorage.getItem(PENDING_TRACKING_KEY);
+  if (!raw) return [];
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (op): op is PendingTrackingOp =>
+      Boolean(op) && (op.kind === 'meal' || op.kind === 'water')
+  );
+}
+
+async function writePendingTracking(items: PendingTrackingOp[]): Promise<void> {
+  await AsyncStorage.setItem(PENDING_TRACKING_KEY, JSON.stringify(items));
+}
+
+async function removePending(id: string): Promise<void> {
+  await withPendingLock(async () => {
+    const items = await readPendingTracking();
+    const next = items.filter((op) => op.id !== id);
+    if (next.length !== items.length) await writePendingTracking(next);
+  });
+}
+
+async function updatePendingMeal(
+  id: string,
+  patch: { mealType?: MealType; description?: string; notes?: string }
+): Promise<void> {
+  await withPendingLock(async () => {
+    const items = await readPendingTracking();
+    let changed = false;
+    const next = items.map((op) => {
+      if (op.id !== id || op.kind !== 'meal') return op;
+      changed = true;
+      return {
+        ...op,
+        mealType: patch.mealType ?? op.mealType,
+        description: patch.description ?? op.description,
+        notes: patch.notes !== undefined ? patch.notes || null : op.notes,
+      };
+    });
+    if (changed) await writePendingTracking(next);
+  });
+}
+
+async function removeLocalMeal(id: string): Promise<void> {
+  const items = await readLocal<MealLog>('truediet.meals.v1');
+  const next = items.filter((m) => m.id !== id);
+  if (next.length !== items.length) await writeLocal('truediet.meals.v1', next);
+}
+
+async function adjustLocalWater(deltaMl: number): Promise<void> {
+  const current = await readLocalSingle<number>('truediet.water.v1');
+  const total = Math.max(0, (typeof current === 'number' ? current : 0) + deltaMl);
+  await writeLocal('truediet.water.v1', [total]);
+}
+
+/** Queue one offline action. Reads and writes are serialized. */
+export async function enqueuePendingTracking(op: PendingTrackingOp): Promise<void> {
+  await withPendingLock(async () => {
+    const items = await readPendingTracking();
+    items.push(op);
+    await writePendingTracking(items);
+  });
+}
+
+/**
+ * Replay queued offline actions against the API. Resolves without clearing
+ * anything while the network is down, or when an entry is no longer applicable.
+ */
+let flushPromise: Promise<void> | null = null;
+
+export function flushPendingTracking(): Promise<void> {
+  if (flushPromise) return flushPromise;
+  flushPromise = (async () => {
+    let ops: PendingTrackingOp[];
+    try {
+      ops = await readPendingTracking();
+    } catch {
+      return;
+    }
+    for (const op of ops) {
+      try {
+        if (op.kind === 'meal') {
+          await apiFetch<{ meal: MealLog }>('/api/meals', {
+            method: 'POST',
+            body: {
+              mealType: op.mealType,
+              description: op.description,
+              notes: op.notes ?? undefined,
+              source: op.source ?? 'manual',
+              loggedAt: op.loggedAt,
+            },
+          });
+          await removeLocalMeal(op.id);
+        } else {
+          await apiFetch<{ entry: { amountMl: number } }>('/api/water', {
+            method: 'POST',
+            body: { amountMl: op.amountMl, loggedAt: op.loggedAt },
+          });
+          await adjustLocalWater(-op.amountMl);
+        }
+        await removePending(op.id);
+      } catch (error) {
+        if (isOfflineError(error)) return;
+        const status = (error as Error & { status?: number })?.status;
+        // A signed-out or temporarily unreachable backend keeps the queue. A
+        // client-side validation failure makes the entry worthless, so drop it.
+        if (!status || status === 401 || status === 403 || status >= 500) return;
+        if (op.kind === 'meal') await removeLocalMeal(op.id);
+        else await adjustLocalWater(-op.amountMl);
+        await removePending(op.id);
+      }
+    }
+  })().finally(() => {
+    flushPromise = null;
+  });
+  return flushPromise;
+}
+
+/** Drop the offline queue (used when a session ends or credentials are revoked). */
+export async function clearPendingTracking(): Promise<void> {
+  await withPendingLock(async () => {
+    await AsyncStorage.removeItem(PENDING_TRACKING_KEY).catch(() => undefined);
+  });
+}
+
 /**
  * Read meals for a specific date (defaults to today).
- * Calls GET /api/meals?date=YYYY-MM-DD first, falls back to AsyncStorage.
+ * Calls GET /api/meals?date=YYYY-MM-DD first, replays offline writes, then
+ * falls back to AsyncStorage.
  */
 export async function loadMeals(date?: string): Promise<MealLog[]> {
+  // Replay what was logged offline before asking the server, so the answer
+  // includes the entries that were waiting.
+  await flushPendingTracking().catch(() => undefined);
   try {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
     const res = await apiFetch<{ meals: MealLog[] }>(`/api/meals${query}`, { method: 'GET' });
@@ -139,6 +315,9 @@ export async function addMeal(input: {
       method: 'POST',
       body: input,
     });
+    // A successful write may be followed by queued offline entries; keep the
+    // server as the source of truth and let them catch up.
+    void flushPendingTracking();
     return res?.meal ?? null;
   } catch (error) {
     if (!isOfflineError(error)) throw error;
@@ -156,42 +335,80 @@ export async function addMeal(input: {
     const items = await readLocal<MealLog>('truediet.meals.v1');
     items.unshift(meal);
     await writeLocal('truediet.meals.v1', items);
+    // Park the action so it replays once the network is back.
+    await enqueuePendingTracking({
+      id: meal.id,
+      kind: 'meal',
+      createdAt: now,
+      mealType: input.mealType,
+      description: input.description,
+      notes: input.notes ?? null,
+      source: input.source ?? 'manual',
+      loggedAt: now,
+    }).catch(() => undefined);
     return meal;
   }
 }
 
 /**
  * Remove a meal entry by ID.
- * Calls DELETE /api/meals/:id, falls back to AsyncStorage.
+ * Calls DELETE /api/meals/:id, falls back to AsyncStorage and drops any queued
+ * offline copy that has not synced yet.
  */
 export async function removeMeal(id: string): Promise<void> {
+  if (id.startsWith('local-')) {
+    // An offline entry lives only in local storage (and the queue); deleting
+    // it locally is enough and must also clear the parked sync action.
+    const items = await readLocal<MealLog>('truediet.meals.v1');
+    await writeLocal('truediet.meals.v1', items.filter((m) => m.id !== id));
+    await removePending(id).catch(() => undefined);
+    return;
+  }
   try {
     await apiFetch(`/api/meals/${encodeURIComponent(id)}`, { method: 'DELETE' });
   } catch (error) {
     if (!isOfflineError(error)) throw error;
     const items = await readLocal<MealLog>('truediet.meals.v1');
-    await writeLocal('truediet.meals.v1', items.filter(function (m): m is MealLog { return m.id !== id; }));
+    await writeLocal('truediet.meals.v1', items.filter((m) => m.id !== id));
   }
 }
 
 /**
  * Update an existing meal entry by ID.
- * Calls PATCH /api/meals/:id, falls back to AsyncStorage.
+ * Offline edits patch the local copy and the parked sync action; online they
+ * update the server entry.
  */
 export async function updateMeal(
   id: string,
   patch: { mealType?: MealType; description?: string; notes?: string }
 ): Promise<MealLog | null> {
+  if (id.startsWith('local-')) {
+    const items = await readLocal<MealLog>('truediet.meals.v1');
+    const updated = items.map((m): MealLog => {
+      if (m.id !== id) return m;
+      return {
+        ...m,
+        mealType: patch.mealType ?? m.mealType,
+        description: patch.description ?? m.description,
+        notes: patch.notes !== undefined ? patch.notes || null : m.notes,
+      };
+    });
+    await writeLocal('truediet.meals.v1', updated);
+    await updatePendingMeal(id, patch).catch(() => undefined);
+    void flushPendingTracking();
+    return updated.find((m) => m.id === id) ?? null;
+  }
   try {
     const res = await apiFetch<{ meal: MealLog }>(`/api/meals/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: patch,
     });
+    void flushPendingTracking();
     return res?.meal ?? null;
   } catch (error) {
     if (!isOfflineError(error)) throw error;
     const items = await readLocal<MealLog>('truediet.meals.v1');
-    const updated = items.map(function (m): MealLog {
+    const updated = items.map((m): MealLog => {
       if (m.id !== id) return m;
       return {
         ...m,
@@ -314,9 +531,10 @@ export async function removeWeight(id: string): Promise<void> {
 
 /**
  * Read progress summary (last 7 days).
- * Calls GET /api/progress, falls back to local build.
+ * Calls GET /api/progress, replays offline writes first, falls back to local.
  */
 export async function loadProgress(): Promise<Progress | null> {
+  await flushPendingTracking().catch(() => undefined);
   try {
     const res = await apiFetch<Progress>('/api/progress', { method: 'GET' });
     return res ?? null;
@@ -393,8 +611,12 @@ export async function loadDailyProgress(date?: string): Promise<DailyProgress> {
   };
 }
 
-/** Water summary from backend or local storage */
+/** Water summary from backend or local storage.
+ *  Calls GET /api/water-summary, replays offline writes first, falls back to
+ *  local storage only while offline.
+ */
 export async function loadWaterSummary(date?: string): Promise<{ dailyGoalMl: number; totalMl: number; remainingMl: number }> {
+  await flushPendingTracking().catch(() => undefined);
   try {
     const query = date ? `?date=${encodeURIComponent(date)}` : '';
     const res = await apiFetch<{ dailyGoalMl: number; totalMl: number }>(`/api/water-summary${query}`, {
@@ -402,6 +624,9 @@ export async function loadWaterSummary(date?: string): Promise<{ dailyGoalMl: nu
     });
     const goal = res?.dailyGoalMl ?? 2000;
     const total = res?.totalMl ?? 0;
+    // Remember the server total as the offline baseline so an offline add
+    // after a successful online load starts from the right number.
+    await writeLocal('truediet.water.v1', [total]);
     return { dailyGoalMl: goal, totalMl: total, remainingMl: goal - total };
   } catch (error) {
     // Local storage only keeps today's running total. For another day an
@@ -426,20 +651,36 @@ async function loadLatestWeight(): Promise<WeightEntry | null> {
   }
 }
 
-/** Add a water entry */
+/** Add a water entry.
+ *  Online writes go straight to the API; offline writes park the action in the
+ *  queue and keep a running local total so the member sees progress offline.
+ */
 export async function addWater(amountMl: number): Promise<void> {
   try {
     await apiFetch('/api/water', {
       method: 'POST',
       body: { amountMl },
     });
+    // Keep the offline fallback baseline in step with the server write.
+    const current = await readLocalSingle<number>('truediet.water.v1');
+    await writeLocal('truediet.water.v1', [(typeof current === 'number' ? current : 0) + amountMl]);
+    // Queue may hold offline entries - let them catch up after this write.
+    void flushPendingTracking();
   } catch (error) {
     if (!isOfflineError(error)) throw error;
+    const now = new Date().toISOString();
     // Offline keeps a running total for today. It must never be written to the
     // weight history (the old fallback did, which corrupted weight entries).
     const current = await readLocalSingle<number>('truediet.water.v1');
     const total = (typeof current === 'number' ? current : 0) + amountMl;
     await writeLocal('truediet.water.v1', [total]);
+    void enqueuePendingTracking({
+      id: `local-water-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      kind: 'water',
+      createdAt: now,
+      amountMl,
+      loggedAt: now,
+    }).catch(() => undefined);
   }
 }
 

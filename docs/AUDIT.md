@@ -56,24 +56,24 @@ Legend — **Type:** `R` dedicated real component · `T` generic template (`Exte
 | 9 | Home | `HomeScreen` | `screens/home/HomeScreen.tsx` | R | N |
 | 10 | Learn | `LearnScreen` | `screens/learn/LearnScreen.tsx` | R | N |
 | 11 | Track | `TrackScreen` | `screens/track/TrackScreen.tsx` | R | N |
-| 12 | Resources (tab) | `ExtendedScreen` | `screens/extended/ExtendedScreens.tsx` | T | N |
-| 13 | Profile (tab) | `ExtendedScreen` | `screens/extended/ExtendedScreens.tsx` | T | N |
+| 12 | Resources (tab) | `ResourcesHubScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 13 | Profile (tab) | `ProfileHubScreen` | `screens/profile/ProfileScreens.tsx` | R | Y |
 
 ### C. Learn / content stack
 | 14 | Myths | `MythsScreen` | `screens/learn/MythsScreen.tsx` | R | N |
 | 15 | MythDetail | `MythDetailScreen` | `screens/learn/MythDetailScreen.tsx` | R | N |
 | 16 | Topic | `TrackScreen` (placeholder) | `screens/main/PlaceholderScreens.tsx` | P | N |
 | 17 | Article | `TrackScreen` (placeholder) | `screens/main/PlaceholderScreens.tsx` | P | N |
-| 18 | Resources (stack) | `ExtendedScreen` | — | T | N |
-| 19 | ResourceDetail | `ExtendedScreen` | — | T | N |
-| 20 | Blog | `ExtendedScreen` | — | T | N |
-| 21 | Webinars | `ExtendedScreen` | — | T | N |
-| 22 | WebinarDetail | `ExtendedScreen` | — | T | N |
-| 23 | RecordedClasses | `ExtendedScreen` | — | T | N |
-| 24 | Podcast | `ExtendedScreen` | — | T | N |
-| 25 | PodcastDetail | `ExtendedScreen` | — | T | N |
-| 26 | SavedContent | `ExtendedScreen` | — | T | N |
-| 27 | SearchScreen | `ExtendedScreen` | — | T | N |
+| 18 | Resources (stack) | `ResourcesHubScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 19 | ResourceDetail | `ResourceDetailScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 20 | Blog | `BlogScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 21 | Webinars | `WebinarsScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 22 | WebinarDetail | `WebinarDetailScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 23 | RecordedClasses | `RecordedClassesScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 24 | Podcast | `PodcastScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 25 | PodcastDetail | `PodcastDetailScreen` | `screens/resources/ResourceScreens.tsx` | R | Y |
+| 26 | SavedContent | `SavedContentScreen` | `screens/profile/ProfileScreens.tsx` | R | Y |
+| 27 | SearchScreen | `SearchScreen` | `screens/learn/SearchScreen.tsx` | R | Y |
 
 ### D. Recipes / Food tracking
 | 28 | Recipes | `RecipesScreen` | `screens/core/CoreFeatureScreens.tsx` | R | N |

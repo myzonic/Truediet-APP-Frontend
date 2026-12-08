@@ -351,6 +351,25 @@ export interface ResourceCategory {
   icon: string;
 }
 
+/**
+ * Resource content stores the category slug (`meal-planning`) so the category
+ * pages and search can filter on a stable key. The cards and detail need the
+ * human title, never the raw slug.
+ */
+const RESOURCE_CATEGORY_LABELS: Record<string, string> = {
+  'meal-planning': 'Meal Planning',
+  'grocery-shopping': 'Grocery Shopping',
+  'nutrition-reference': 'Nutrition Reference',
+  'mindful-eating': 'Mindful Eating',
+  'habits-worksheets': 'Habits & Worksheets',
+};
+
+export function resourceCategoryLabel(category?: string): string {
+  const value = (category || '').trim();
+  if (!value) return '';
+  return RESOURCE_CATEGORY_LABELS[value.toLowerCase()] || value;
+}
+
 export async function loadResourceCategories(
   options: { throwOnError?: boolean } = {}
 ): Promise<ResourceCategory[]> {
@@ -368,6 +387,7 @@ export async function loadResourceCategories(
 export type ResourceLoadResult =
   | { status: 'loaded'; resource: LibraryItem & { body?: string } }
   | { status: 'locked' }
+  | { status: 'unauthorized' }
   | { status: 'not_found' }
   | { status: 'error'; message: string };
 
@@ -384,8 +404,13 @@ export async function loadResourceDetail(slug: string): Promise<ResourceLoadResu
 
   try {
     // Sent through apiFetch so the bearer token reaches the subscription-gated
-    // detail endpoint; without it premium resources always 401'd.
-    const data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(value)}`, { method: 'GET' });
+    // detail endpoint; without it premium resources always 401'd. A 401 here is
+    // an expected anonymous outcome, so it is rendered by the screen rather
+    // than triggering the global sign-out redirect.
+    const data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(value)}`, {
+      method: 'GET',
+      skipUnauthorizedHandler: true,
+    });
     const item = data?.item;
     if (!item) return { status: 'not_found' };
     return {
@@ -404,6 +429,10 @@ export async function loadResourceDetail(slug: string): Promise<ResourceLoadResu
       },
     };
   } catch (error: any) {
+    // An anonymous visitor is not a network failure. Keeping 401 distinct lets
+    // the detail screen ask the member to sign in instead of offering a retry
+    // that can never succeed.
+    if (error?.status === 401) return { status: 'unauthorized' };
     // Only a payment-required 403 means the resource is gated. Other 403s
     // (for example an unverified email) are real failures, not an upsell.
     if (error?.status === 403 && error?.code === 'payment_required') {

@@ -14,8 +14,9 @@ week-1 code is rebuilt; every screen reuses existing routes
 
 ## Conventions used in this document
 
-- **Route / file** — the registered route name and implementing file. `ExtendedScreen`
-  is the generic template renderer at `src/screens/extended/ExtendedScreens.tsx`.
+- **Route / file** — the registered route name and implementing file. Screens that
+  were built from the generic template live in their own modules, for example
+  `Resources` and `ResourceDetail` render from `src/screens/resources/ResourceScreens.tsx`.
 - **Copy** — exact, client-approved strings currently rendered. Do not paraphrase.
 - **API** — proposed contracts. Prefix `/api`. All responses are JSON. All
   authenticated endpoints verify the Better Auth session server-side via
@@ -68,24 +69,24 @@ type Page<T> = { items: T[]; nextCursor: string | null };
 | -- | ------------------------------ | ---------------------------- | ---- |
 | 19 | Ask the Dietitian              | `Dietitian`                  | `CoreFeatureScreens.tsx` |
 | 20 | Appointment Booking            | `Telehealth`                 | `CoreFeatureScreens.tsx` |
-| 21 | Maureen's Professional Profile | `MaureenProfile`             | `ExtendedScreen` |
-| 22 | Blog Listing                   | `Blog`                       | `ExtendedScreen` |
-| 23 | Blog Article                   | `Article`                    | `main/PlaceholderScreens.tsx` (`TrackScreen`) |
-| 24 | Resource Library               | `Resources` / `ResourceDetail` | `ExtendedScreen` + tab |
-| 25 | Webinar Listing                | `Webinars`                   | `ExtendedScreen` |
-| 26 | Webinar Details                | `WebinarDetail`              | `ExtendedScreen` |
-| 27 | Classes and Programs           | `RecordedClasses`            | `ExtendedScreen` |
-| 28 | Podcast Listing                | `Podcast`                    | `ExtendedScreen` |
-| 29 | Podcast Episode Details        | `PodcastDetail`              | `ExtendedScreen` |
-| 30 | Membership Plans               | `Packages` / `PackageDetail` | `ExtendedScreen` |
-| 31 | Premium Content                | `FreePremium`                | `ExtendedScreen` |
-| 32 | Subscription Management        | `Subscription`               | `ExtendedScreen` |
-| 33 | Saved Content                  | `SavedContent`               | `ExtendedScreen` |
-| 34 | Notifications                  | `Notifications`              | `ExtendedScreen` |
-| 35 | User Profile                   | `Profile`                    | `ExtendedScreen` + tab |
-| 36 | Nutrition Profile              | `NutritionProfileSettings`   | `ExtendedScreen` |
-| 37 | Settings                       | `Settings`                   | `ExtendedScreen` |
-| 38 | Privacy & Health Data Controls | `Privacy`                    | `ExtendedScreen` |
+| 21 | Maureen's Professional Profile | `MaureenProfile`             | `src/screens/profile/ProfileScreens.tsx` |
+| 22 | Blog Listing                   | `Blog`                       | `src/screens/resources/ResourceScreens.tsx` |
+| 23 | Blog Article                   | `Article`                    | `src/screens/learn/ArticleScreen.tsx` |
+| 24 | Resource Library               | `Resources` / `ResourceDetail` | `src/screens/resources/ResourceScreens.tsx` |
+| 25 | Webinar Listing                | `Webinars`                   | `src/screens/resources/ResourceScreens.tsx` |
+| 26 | Webinar Details                | `WebinarDetail`              | `src/screens/resources/ResourceScreens.tsx` |
+| 27 | Classes and Programs           | `RecordedClasses`            | `src/screens/resources/ResourceScreens.tsx` |
+| 28 | Podcast Listing                | `Podcast`                    | `src/screens/resources/ResourceScreens.tsx` |
+| 29 | Podcast Episode Details        | `PodcastDetail`              | `src/screens/resources/ResourceScreens.tsx` |
+| 30 | Membership Plans               | `Packages` / `PackageDetail` | `src/screens/profile/ProfileScreens.tsx` |
+| 31 | Premium Content                | `FreePremium`                | `src/screens/utility/UtilityScreens.tsx` |
+| 32 | Subscription Management        | `Subscription`               | `src/screens/profile/ProfileScreens.tsx` |
+| 33 | Saved Content                  | `SavedContent`               | `src/screens/profile/ProfileScreens.tsx` |
+| 34 | Notifications                  | `Notifications`              | `src/screens/utility/UtilityScreens.tsx` |
+| 35 | User Profile                   | `Profile`                    | `src/screens/profile/ProfileScreens.tsx` + tab |
+| 36 | Nutrition Profile              | `NutritionProfileSettings`   | `src/screens/profile/ProfileScreens.tsx` |
+| 37 | Settings                       | `Settings`                   | `src/screens/profile/ProfileScreens.tsx` |
+| 38 | Privacy & Health Data Controls | `Privacy`                    | `src/screens/profile/ProfileScreens.tsx` |
 
 Also registered and referenced from these screens but specified elsewhere /
 placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmation`,
@@ -167,7 +168,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 21 — Maureen's Professional Profile
 
-- **Route / file**: `MaureenProfile` → `ExtendedScreen`.
+- **Route / file**: `MaureenProfile` → `src/screens/profile/ProfileScreens.tsx`.
 - **Content (exact)**:
   - Eyebrow: `YOUR DIETITIAN`
   - Title: `Meet Maureen.`
@@ -191,7 +192,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 22 — Blog Listing
 
-- **Route / file**: `Blog` → `ExtendedScreen`.
+- **Route / file**: `Blog` → `src/screens/resources/ResourceScreens.tsx` (`BlogScreen`).
 - **Content (exact)**:
   - Eyebrow: `BLOG & ARTICLES`
   - Title: `Current nutrition, clearly explained.`
@@ -221,8 +222,9 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 23 — Blog Article
 
-- **Route / file**: `Article` → `main/PlaceholderScreens.tsx` (`TrackScreen` factory).
-  Currently a placeholder; Part 1 Screen 12 "Article Detail".
+- **Route / file**: `Article` → `src/screens/learn/ArticleScreen.tsx`.
+  Builds on the server body via `GET /api/content/:slug` (detail endpoint with
+  premium gating); the placeholder factory is no longer used by this route.
 - **Content**: placeholder copy — `Track` / `Practical check-ins, meal logging, and
   progress tools are coming next.` (must be replaced with the real article view).
 - **Proposed real screen**: header image/eyebrow, title, author + read time,
@@ -248,8 +250,9 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 24 — Resource Library
 
-- **Route / file**: `Resources` → `ExtendedScreen` (also a tab) and
-  `ResourceDetail` → `ExtendedScreen`.
+- **Route / file**: `Resources` → `src/screens/resources/ResourceScreens.tsx`
+  (`ResourcesHubScreen`, also a tab) and
+  `ResourceDetail` → `src/screens/resources/ResourceScreens.tsx` (`ResourceDetailScreen`).
 - **Content (exact)** — `Resources`:
   - Eyebrow: `RESOURCES`
   - Title: `Practical guidance to return to.`
@@ -283,7 +286,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 25 — Webinar Listing
 
-- **Route / file**: `Webinars` → `ExtendedScreen`.
+- **Route / file**: `Webinars` → `src/screens/resources/ResourceScreens.tsx` (`WebinarsScreen`).
 - **Content (exact)**:
   - Eyebrow: `WEBINARS & CLASSES`
   - Title: `Learn with Maureen.`
@@ -306,7 +309,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 26 — Webinar Details
 
-- **Route / file**: `WebinarDetail` → `ExtendedScreen`.
+- **Route / file**: `WebinarDetail` → `src/screens/resources/ResourceScreens.tsx` (`WebinarDetailScreen`).
 - **Content (exact)**:
   - Eyebrow: `LIVE WEBINAR`
   - Title: `Nutrition Labels Without Fear.`
@@ -333,7 +336,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 27 — Classes and Programs
 
-- **Route / file**: `RecordedClasses` → `ExtendedScreen`.
+- **Route / file**: `RecordedClasses` → `src/screens/resources/ResourceScreens.tsx` (`RecordedClassesScreen`).
 - **Content (exact)**:
   - Eyebrow: `RECORDED CLASSES`
   - Title: `Keep learning on your time.`
@@ -356,7 +359,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 28 — Podcast Listing
 
-- **Route / file**: `Podcast` → `ExtendedScreen`.
+- **Route / file**: `Podcast` → `src/screens/resources/ResourceScreens.tsx` (`PodcastScreen`).
 - **Content (exact)**:
   - Eyebrow: `TRUE DIET PODCAST`
   - Title: `Nutrition conversations with context.`
@@ -379,7 +382,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 29 — Podcast Episode Details
 
-- **Route / file**: `PodcastDetail` → `ExtendedScreen`.
+- **Route / file**: `PodcastDetail` → `src/screens/resources/ResourceScreens.tsx` (`PodcastDetailScreen`).
 - **Content (exact)**:
   - Eyebrow: `PODCAST EPISODE`
   - Title: `A calmer way to think about food.`
@@ -402,7 +405,8 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 30 — Membership Plans
 
-- **Route / file**: `Packages` → `ExtendedScreen`; `PackageDetail` → `ExtendedScreen`.
+- **Route / file**: `Packages` → `src/screens/profile/ProfileScreens.tsx` (`PackagesScreen`);
+  `PackageDetail` → `src/screens/profile/ProfileScreens.tsx` (`PackageDetailScreen`).
 - **Content (exact)** — `Packages`:
   - Eyebrow: `SERVICES`
   - Title: `Support that meets you where you are.`
@@ -435,7 +439,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 31 — Premium Content
 
-- **Route / file**: `FreePremium` → `ExtendedScreen`.
+- **Route / file**: `FreePremium` → `src/screens/utility/UtilityScreens.tsx` (`FreePremiumScreen`).
 - **Content (exact)**:
   - Eyebrow: `MEMBERSHIP`
   - Title: `Choose your level of support.`
@@ -459,7 +463,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 32 — Subscription Management
 
-- **Route / file**: `Subscription` → `ExtendedScreen`.
+- **Route / file**: `Subscription` → `src/screens/profile/ProfileScreens.tsx` (`SubscriptionScreen`).
 - **Content (exact)**:
   - Eyebrow: `MEMBERSHIP`
   - Title: `Manage your membership.`
@@ -487,7 +491,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 33 — Saved Content
 
-- **Route / file**: `SavedContent` → `ExtendedScreen`.
+- **Route / file**: `SavedContent` → `src/screens/profile/ProfileScreens.tsx` (`SavedContentScreen`).
 - **Content (exact)**:
   - Eyebrow: `SAVED CONTENT`
   - Title: `Your library.`
@@ -512,7 +516,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 34 — Notifications
 
-- **Route / file**: `Notifications` → `ExtendedScreen`.
+- **Route / file**: `Notifications` → `src/screens/utility/UtilityScreens.tsx` (`NotificationsScreen`).
 - **Content (exact)**:
   - Eyebrow: `NOTIFICATIONS`
   - Title: `Stay in the loop.`
@@ -540,7 +544,8 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 35 — User Profile
 
-- **Route / file**: `Profile` → `ExtendedScreen` (also a tab).
+- **Route / file**: `Profile` → `src/screens/profile/ProfileScreens.tsx` (`ProfileHubScreen`,
+  also a tab).
 - **Content (exact)**:
   - Eyebrow: `PROFILE`
   - Title: `Your True Diet account.`
@@ -566,7 +571,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 36 — Nutrition Profile
 
-- **Route / file**: `NutritionProfileSettings` → `ExtendedScreen`.
+- **Route / file**: `NutritionProfileSettings` → `src/screens/profile/ProfileScreens.tsx` (`NutritionProfileSettingsScreen`).
 - **Content (exact)**:
   - Eyebrow: `NUTRITION PROFILE`
   - Title: `Personalization you control.`
@@ -594,7 +599,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 37 — Settings
 
-- **Route / file**: `Settings` → `ExtendedScreen`.
+- **Route / file**: `Settings` → `src/screens/profile/ProfileScreens.tsx` (`SettingsScreen`).
 - **Content (exact)**:
   - Eyebrow: `SETTINGS`
   - Title: `Make True Diet work for you.`
@@ -620,7 +625,7 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 
 ## Screen 38 — Privacy & Health Data Controls
 
-- **Route / file**: `Privacy` → `ExtendedScreen`.
+- **Route / file**: `Privacy` → `src/screens/profile/ProfileScreens.tsx` (`PrivacyScreen`).
 - **Content (exact)**:
   - Eyebrow: `PRIVACY & DATA`
   - Title: `Your data, your control.`
@@ -730,12 +735,15 @@ Implemented now (server + client wiring):
   `POST /api/saved`, `DELETE /api/saved/:contentId`.
 - Seed: verified copy for blog/resources/webinars/classes/podcast inserted on
   startup (idempotent).
-- Client: `src/lib/content.ts`; `ExtendedScreen` fetches content for the list
-  screens `Blog`, `Resources`, `Webinars`, `RecordedClasses`, `Podcast` and saved
-  items for `SavedContent`, **falling back to the embedded copy** if the API is
-  unreachable or returns nothing so no screen ever blanks. Detail templates
-  (`ResourceDetail`, `WebinarDetail`, `PodcastDetail`, `Article`) continue to
-  render their embedded copy until per-slug detail wiring lands.
+- Client: `src/lib/contentLibrary.ts`. Library loaders (`src/lib/content.ts` +
+  `src/lib/contentLibrary.ts`) fetch content for the list screens `Blog`,
+  `Resources`, `Webinars`, `RecordedClasses`, `Podcast` and saved items for
+  `SavedContent`, **falling back to the embedded copy** if the API is
+  unreachable or returns nothing so no screen ever blanks. Per-slug detail
+  loading (`loadResourceDetail`, `loadArticleDetail`, webinar/podcast detail)
+  goes through `GET /api/content/:slug`, which is the only endpoint that
+  enforces premium entitlement (403 `payment_required` → lock state; anonymous →
+  401 → sign-in state).
 
 Still to build (specified above, not yet coded): messaging, appointments,
 notifications, preferences, plans/subscription/entitlements, webinars

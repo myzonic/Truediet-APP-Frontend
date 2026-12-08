@@ -12,12 +12,16 @@ export interface HubItem {
   subtitle: string;
   route: string;
   icon: 'book' | 'heart' | 'shield' | 'calendar' | 'headphones';
+  /** Content-library category slug this guide belongs to. */
+  category?: string;
+  /** Paid members only - the detail endpoint gates the body on this flag. */
+  isPremium?: boolean;
 }
 
 export const hubItems: HubItem[] = [
-  { title: 'Label Reading Framework', subtitle: 'A calm, step-by-step guide', route: 'ResourceDetail', icon: 'book' },
-  { title: 'Mindful Eating Guide', subtitle: 'Notice hunger, fullness, and satisfaction', route: 'ResourceDetail', icon: 'heart' },
-  { title: '7-Day Anti-Inflammatory Reset', subtitle: 'Educational, flexible foundations', route: 'ResourceDetail', icon: 'shield' },
+  { title: 'Label Reading Framework', subtitle: 'A calm, step-by-step guide', route: 'ResourceDetail', icon: 'book', category: 'nutrition-reference' },
+  { title: 'Mindful Eating Guide', subtitle: 'Notice hunger, fullness, and satisfaction', route: 'ResourceDetail', icon: 'heart', category: 'mindful-eating' },
+  { title: '7-Day Anti-Inflammatory Reset', subtitle: 'Educational, flexible foundations', route: 'ResourceDetail', icon: 'shield', category: 'meal-planning', isPremium: true },
   { title: 'Blog & Articles', subtitle: 'Current evidence-based education', route: 'Blog', icon: 'book' },
   { title: 'Webinars & Classes', subtitle: 'Live and recorded lessons', route: 'Webinars', icon: 'calendar' },
   { title: 'True Diet Podcast', subtitle: 'Nutrition conversations with context', route: 'Podcast', icon: 'headphones' },

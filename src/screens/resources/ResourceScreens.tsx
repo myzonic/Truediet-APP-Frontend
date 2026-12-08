@@ -8,7 +8,7 @@ import { colors } from '../../theme/colors';
 import { useLayoutMetrics, useResponsiveContentStyle } from '../../theme/responsive';
 import { allArticles } from '../../lib/learnContent';
 import { listRegistrations, registerForSession, unregisterFromSession, Registration } from '../../lib/registrations';
-import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, searchResources } from '../../lib/contentLibrary';
+import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, resourceCategoryLabel, searchResources } from '../../lib/contentLibrary';
 import { loadSavedContent, ContentSummary, saveContent, unsaveContent } from '../../lib/content';
 import { listProgress, recordResourceView, completeResource, ResourceProgressItem } from '../../lib/resourceHub';
 
@@ -75,7 +75,7 @@ export function ResourcesHubScreen({navigation}:any){
   const recentlyItems=recently.filter((i)=>!featuredSlugs.has(i.slug)&&!recommendedSlugs.has(i.slug));
   const retry=()=>setReloadKey((key)=>key+1);
   const failedHint=<View style={s.stateCard} accessibilityRole="alert"><Text style={s.stateTitle}>We couldn't load this section.</Text><Text style={s.stateCopy}>Check your connection and try again.</Text><Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Try loading this section again" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable></View>;
-  const resourceCard=(item:LibraryItem)=><Pressable key={item.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug,title:item.title})} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle||'Guide'}`}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>;
+  const resourceCard=(item:LibraryItem)=><Pressable key={item.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug,title:item.title})} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle||'Guide'}`}><Text style={s.label}>{resourceCategoryLabel(item.category).toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>;
   const savedParams=(item:ContentSummary)=>{
     switch(item.route){
       case 'Article': return {articleId:item.id,title:item.title};
@@ -147,7 +147,7 @@ export function ResourceDetailScreen({navigation,route}:any){
   const fallbackTitle=route?.params?.title||'A practical nutrition guide.';
   const fallbackCopy='Use this evidence-based resource at your own pace. It is designed to help you build understanding, not follow rigid food rules.';
   const [resource,setResource]=useState<(LibraryItem & { body?: string }) | null>(null);
-  const [status,setStatus]=useState<'loading'|'loaded'|'not_found'|'error'|'locked'>(slug?'loading':'not_found');
+  const [status,setStatus]=useState<'loading'|'loaded'|'not_found'|'error'|'locked'|'unauthorized'>(slug?'loading':'not_found');
   const [reloadKey,setReloadKey]=useState(0);
   const [saving,setSaving]=useState(false);
   const [saved,setSaved]=useState(false);
@@ -184,7 +184,7 @@ export function ResourceDetailScreen({navigation,route}:any){
         if(active)setSaved(items.some((item)=>item.id===savedId||item.slug===savedId));
         return;
       }
-      setStatus(result.status==='locked'?'locked':result.status==='not_found'?'not_found':'error');
+      setStatus(result.status==='locked'?'locked':result.status==='unauthorized'?'unauthorized':result.status==='not_found'?'not_found':'error');
     })();
 
     return()=>{active=false;};
@@ -250,6 +250,16 @@ export function ResourceDetailScreen({navigation,route}:any){
       <Pressable onPress={()=>setReloadKey((key)=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load this resource" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
         <Text style={s.retryText}>Try again</Text>
       </Pressable>
+    </View>:status==='unauthorized'?<View style={s.stateCard} accessibilityRole="alert">
+      <LockKeyhole size={30} color={colors.deepTeal}/>
+      <Text style={s.stateTitle}>Sign in to open this resource.</Text>
+      <Text style={s.stateCopy}>This resource is part of True Diet membership and is available to signed-in members. Sign in to continue reading.</Text>
+      <Pressable onPress={()=>navigation.navigate('Login')} accessibilityRole="button" accessibilityLabel="Sign in to open this resource" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+        <Text style={s.ctaText}>Sign in</Text>
+      </Pressable>
+      <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to the resource library" style={({pressed})=>[s.link,pressed&&s.pressed]}>
+        <Text style={s.linkText}>Back to the library</Text>
+      </Pressable>
     </View>:status==='locked'?<>
       <Text style={s.title} accessibilityRole="header">{fallbackTitle}</Text>
       <View style={s.stateCard}>
@@ -265,7 +275,7 @@ export function ResourceDetailScreen({navigation,route}:any){
       </View>
     </>:<>
       <Text style={s.title} accessibilityRole="header">{title}</Text>
-      {resource?.category?<Text style={s.meta}>{resource.category}</Text>:null}
+      {resource?.category?<Text style={s.meta}>{resourceCategoryLabel(resource.category)}</Text>:null}
       <Text style={s.copy}>{resource?.subtitle||fallbackCopy}</Text>
       {sections.length>0?<View style={s.callout}>
         <Text style={s.calloutLabel}>HOW TO USE THIS</Text>
@@ -313,7 +323,7 @@ export function ResourceSearchScreen({navigation}:any){
   useEffect(()=>{const t=setTimeout(()=>{setDebounced(query.trim());},300);return()=>{clearTimeout(t);};},[query]);
   useEffect(()=>{let active=true;setLoading(true);searchResources(debounced||'resource',type==='all'?'resource':type,category==='all'?undefined:category).then((r)=>{if(active)setResults(r);}).catch(()=>{if(active)setResults([]);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[debounced,type,category]);
   const TYPE_OPTIONS=[{value:'all',label:'All'},{value:'resource',label:'Guides'},{value:'article',label:'Articles'},{value:'myth',label:'Myths'},{value:'podcast',label:'Podcasts'},{value:'webinar',label:'Webinars'},{value:'class',label:'Classes'}];
-  return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled"><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={6}><ArrowLeft size={22} color={colors.text}/></Pressable><Text style={s.eyebrow}>SEARCH</Text><Text style={s.title}>Find what you need.</Text><Text style={s.copy}>Search True Diet guides, articles, myths, podcasts, and classes.</Text><View style={s.searchBar}><Search size={18} color={colors.muted}/><TextInput value={query} onChangeText={setQuery} placeholder="Search resources…" placeholderTextColor={colors.muted} style={s.searchInput}/></View><View style={s.chipRow}>{TYPE_OPTIONS.map((o)=><Pressable key={o.value} style={type===o.value?s.chipActive:s.chip} onPress={()=>setType(o.value)}><Text style={type===o.value?s.chipTextActive:s.chipText}>{o.label}</Text></Pressable>)}</View>{loading?<Text style={s.hint}>Searching…</Text>:<><Text style={s.resultCount}>{results.length} result{results.length===1?'':'s'}</Text>{results.length===0?<Text style={s.hint}>No results found. Try a different search.</Text>:results.map((r:LibraryItem)=><Pressable key={r.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:r.slug})}><Text style={s.label}>{(r.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{r.title}</Text><Text style={s.cardSummary}>{r.subtitle}</Text><Text style={s.read}>{r.durationMinutes?`${r.durationMinutes} min read`:'Guide'}</Text></Pressable>)}</>}</ScrollView></SafeAreaView>;
+  return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled"><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={6}><ArrowLeft size={22} color={colors.text}/></Pressable><Text style={s.eyebrow}>SEARCH</Text><Text style={s.title}>Find what you need.</Text><Text style={s.copy}>Search True Diet guides, articles, myths, podcasts, and classes.</Text><View style={s.searchBar}><Search size={18} color={colors.muted}/><TextInput value={query} onChangeText={setQuery} placeholder="Search resources…" placeholderTextColor={colors.muted} style={s.searchInput}/></View><View style={s.chipRow}>{TYPE_OPTIONS.map((o)=><Pressable key={o.value} style={type===o.value?s.chipActive:s.chip} onPress={()=>setType(o.value)}><Text style={type===o.value?s.chipTextActive:s.chipText}>{o.label}</Text></Pressable>)}</View>{loading?<Text style={s.hint}>Searching…</Text>:<><Text style={s.resultCount}>{results.length} result{results.length===1?'':'s'}</Text>{results.length===0?<Text style={s.hint}>No results found. Try a different search.</Text>:results.map((r:LibraryItem)=><Pressable key={r.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:r.slug})}><Text style={s.label}>{resourceCategoryLabel(r.category).toUpperCase()}</Text><Text style={s.cardTitle}>{r.title}</Text><Text style={s.cardSummary}>{r.subtitle}</Text><Text style={s.read}>{r.durationMinutes?`${r.durationMinutes} min read`:'Guide'}</Text></Pressable>)}</>}</ScrollView></SafeAreaView>;
 }
 
 export function ResourceCategoryScreen({navigation,route}:any){
@@ -323,7 +333,7 @@ export function ResourceCategoryScreen({navigation,route}:any){
   const [loading,setLoading]=useState(true);
   useEffect(()=>{let active=true;setLoading(true);loadLibrary('resource').then((all)=>{if(!active)return;const filtered=all.filter((i)=>Boolean(i.category)&&i.category!.toLowerCase()===category);setItems(filtered);}).catch(()=>{if(active)setItems([]);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[category]);
   const title=(route?.params?.title as string) || category.split('-').map((w)=>w[0].toUpperCase()+w.slice(1)).join(' ');
-  return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle}><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={6}><ArrowLeft size={22} color={colors.text}/></Pressable><Text style={s.eyebrow}>CATEGORY</Text><Text style={s.title}>{title}</Text><Text style={s.copy}>Resources in this category.</Text>{loading?<Text style={s.hint}>Loading resources…</Text>:<><Text style={s.resultCount}>{items.length} resource{items.length===1?'':'s'}</Text>{items.length===0?<Text style={s.hint}>No resources in this category yet.</Text>:items.map((item:LibraryItem)=><Pressable key={item.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug})}><Text style={s.label}>{(item.category||'').toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>)}</>}</ScrollView></SafeAreaView>;
+  return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={contentStyle}><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={6}><ArrowLeft size={22} color={colors.text}/></Pressable><Text style={s.eyebrow}>CATEGORY</Text><Text style={s.title}>{title}</Text><Text style={s.copy}>Resources in this category.</Text>{loading?<Text style={s.hint}>Loading resources…</Text>:<><Text style={s.resultCount}>{items.length} resource{items.length===1?'':'s'}</Text>{items.length===0?<Text style={s.hint}>No resources in this category yet.</Text>:items.map((item:LibraryItem)=><Pressable key={item.slug} style={s.card} onPress={()=>navigation.navigate('ResourceDetail',{slug:item.slug})}><Text style={s.label}>{resourceCategoryLabel(item.category).toUpperCase()}</Text><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSummary}>{item.subtitle}</Text><Text style={s.read}>{item.durationMinutes?`${item.durationMinutes} min read`:'Guide'}</Text></Pressable>)}</>}</ScrollView></SafeAreaView>;
 }
 
 export function NutritionReferenceScreen({navigation}:any){
