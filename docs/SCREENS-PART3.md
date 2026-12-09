@@ -130,6 +130,10 @@ template live in `src/screens/extended/ExtendedScreens.tsx`.
   `A confirmation and reminder will be sent when webinar notifications are
   connected.`; CTA `View Webinar Details`.
 - **API (proposed)**: `POST /api/webinars/:id/register`.
+- **Implemented**: registration is saved through the existing
+  `POST /api/registrations` (idempotent per `(userId, slug)`) and this screen
+  confirms the saved spot. No join URL or reminder channel exists yet, so the
+  copy does not promise a delivery channel.
 - **Blocked**: reminder channel (email vs push) + join link policy.
 
 ### Screen 49 — Terms & Conditions (`Legal`) — **[specified]**

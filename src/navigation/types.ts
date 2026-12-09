@@ -41,7 +41,7 @@ export type MainStackParamList = {
   MyResources: undefined;
   Blog: undefined;
   Webinars: undefined;
-  WebinarDetail: { title?: string; meta?: boolean; live?: boolean } | undefined;
+  WebinarDetail: { slug?: string; title?: string; meta?: string; live?: boolean; mediaUrl?: string } | undefined;
   RecordedClasses: undefined;
   Podcast: undefined;
   PodcastDetail: { id?: string; title?: string; meta?: string } | undefined;

@@ -295,15 +295,21 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
     `Recorded: Building Balanced Meals` / `Watch anytime` → RecordedClasses.
 - **Interactions**: tap → detail / recorded list.
 - **Navigation**: `WebinarDetail`, `RecordedClasses`.
-- **API**: `GET /api/content?type=webinar&status=upcoming` **P**.
+- **API**: `GET /api/content?type=webinar` and `GET /api/content?type=class` **A**.
+  A `status=upcoming` filter is not implemented; the client sorts live sessions
+  by `startsAt` (unknown times last), hides past start times, then lists recorded
+  classes in the API's `publishedAt` order.
 - **DB**: `content` (`type='webinar'`, `startsAt`, `registrationOpen`).
 - **Permissions**: listing free.
 - **Subscription**: live webinars may be Premium (flag).
-- **States**: loading · empty (none scheduled) · error.
+- **States**: loading · empty (none scheduled) · error with retry. A failed
+  request is never shown as the empty state.
 - **Acceptance tests**:
-  1. Upcoming webinars ordered by `startsAt`.
-  2. Past webinars excluded from upcoming list.
-  3. Row shows date/time from server, not hard-coded.
+  1. Upcoming webinars with a published `startsAt` are ordered by it; unknown
+     times follow, then recorded classes.
+  2. Webinars whose `startsAt` is in the past are not shown. (There is no
+     `status`/`registrationOpen` API filter; the client uses `startsAt` only.)
+  3. Row shows date/time from the server, not hard-coded.
 
 ---
 
@@ -318,19 +324,33 @@ placeholder: `SearchScreen`, `Support`, `Legal`, `Checkout`, `WebinarConfirmatio
 - **Interactions**: register → confirmation screen.
 - **Navigation**: `WebinarConfirmation` (registered).
 - **API**:
-  - `GET /api/content/:slug` **P** → detail (with `startsAt`, `joinsUrl` only when
-    registered).
-  - `POST /api/webinars/:id/register` **A** → 201 `{ registration, joinUrl? }`.
-- **DB**: `content`, `webinar_registrations`.
-- **Permissions**: register for self; join URL only for registrants.
-- **Subscription**: Premium webinars require entitlement before registering.
-- **States**: loading · open · registered (shows join link + reminder) · full (409)
-  · premium-locked · error.
+  - `GET /api/content/:slug` **A** → detail (with `startsAt`, `mediaUrl` when
+    published; premium items 403 `payment_required` without entitlement).
+  - `GET /api/registrations`, `POST /api/registrations`,
+    `DELETE /api/registrations/:slug` **A** (existing shared endpoint;
+    idempotent per `(userId, slug)`). There is no `/api/webinars/:id/register`
+    route in this codebase.
+- **DB**: `content`, `registrations` (`userId`, `contentId`, `title`, `slug`,
+  `kind`, `registeredAt`).
+- **Permissions**: register for self. No join URL or reminder channel exists in
+  the schema, so the registered state says they appear once the host publishes
+  them instead of inventing one.
+- **Subscription**: Premium webinars/classes require entitlement before
+  registering; `POST /api/registrations` enforces the same rule as the content
+  detail endpoint (403 `payment_required`).
+- **States**: loading · open · registered · premium-locked · unauthorized
+  (sign-in) · not found · error with retry. Full (409) is not enforced because
+  there is no capacity column or capacity check.
 - **Acceptance tests**:
   1. Register → `WebinarConfirmation`, row persisted.
-  2. Duplicate register → idempotent or 409.
-  3. Join URL absent until registered.
-  4. Premium webinar without entitlement → blocked server-side.
+  2. Duplicate register → idempotent (returns the existing registration).
+  3. Join URL absent until registered — currently absent for everyone because no
+     join URL is stored; the UI states this rather than faking a link.
+  4. Premium webinar without entitlement → blocked server-side (verified live:
+     403 before, 201 after granting `premium_content`).
+- **Copy note**: the exact `Content (exact)` copy is applied to the seeded
+  `webinar-nutrition-labels-without-fear` detail; other sessions keep the
+  neutral walkthrough description so their content is not mislabelled.
 
 ---
 
@@ -732,7 +752,8 @@ Implemented now (server + client wiring):
 
 - DB: `content`, `saved_items` (+ migration).
 - API: `GET /api/content`, `GET /api/content/:slug`, `GET /api/saved`,
-  `POST /api/saved`, `DELETE /api/saved/:contentId`.
+  `POST /api/saved`, `DELETE /api/saved/:contentId`,
+  `GET/POST /api/registrations`, `DELETE /api/registrations/:slug`.
 - Seed: verified copy for blog/resources/webinars/classes/podcast inserted on
   startup (idempotent).
 - Client: `src/lib/contentLibrary.ts`. Library loaders (`src/lib/content.ts` +
@@ -740,11 +761,14 @@ Implemented now (server + client wiring):
   `Resources`, `Webinars`, `RecordedClasses`, `Podcast` and saved items for
   `SavedContent`, **falling back to the embedded copy** if the API is
   unreachable or returns nothing so no screen ever blanks. Per-slug detail
-  loading (`loadResourceDetail`, `loadArticleDetail`, webinar/podcast detail)
-  goes through `GET /api/content/:slug`, which is the only endpoint that
-  enforces premium entitlement (403 `payment_required` → lock state; anonymous →
-  401 → sign-in state).
+  loading (`loadResourceDetail`, `loadContentDetail`, `loadArticleDetail`,
+  webinar/podcast detail) goes through `GET /api/content/:slug`, which is the
+  only endpoint that enforces premium entitlement (403 `payment_required` → lock
+  state; anonymous → 401 → sign-in state). Webinar/class registration is stored
+  through the shared registrations endpoints and the same premium entitlement
+  rule is enforced on `POST /api/registrations`.
 
 Still to build (specified above, not yet coded): messaging, appointments,
-notifications, preferences, plans/subscription/entitlements, webinars
-registration, account export/delete, and the real Article renderer.
+notifications, preferences, plans/subscription/entitlements, account
+export/delete, and the real Article renderer. Webinar join links, reminder
+delivery, and capacity/full states have no schema support and remain blocked.

@@ -307,12 +307,16 @@ export interface LibraryItem {
   subtitle: string;
   category?: string;
   slug: string;
+  /** Content type from the API (`webinar`, `class`, `resource`, ...). */
+  type?: string;
   durationMinutes?: number;
   isPremium: boolean;
   /** Direct video URL for a recorded class/webinar, when it has been published. */
   mediaUrl?: string;
   /** Direct audio URL for a podcast episode, when it has been published. */
   listenUrl?: string;
+  /** Scheduled start time for a live webinar, when the publisher set one. */
+  startsAt?: string;
 }
 
 export async function loadLibrary(
@@ -328,10 +332,12 @@ export async function loadLibrary(
       title: item.title,
       subtitle: item.subtitle,
       category: item.category,
+      type: item.type,
       durationMinutes: item.durationMinutes,
       isPremium: item.isPremium,
       mediaUrl: item.mediaUrl,
       listenUrl: item.listenUrl,
+      startsAt: item.startsAt,
     }));
   } catch (error) {
     // Screens that render a retry state call this with throwOnError so an
@@ -391,6 +397,30 @@ export type ResourceLoadResult =
   | { status: 'not_found' }
   | { status: 'error'; message: string };
 
+export type ContentLoadResult =
+  | { status: 'loaded'; item: ContentSummary }
+  | { status: 'locked' }
+  | { status: 'unauthorized' }
+  | { status: 'not_found' }
+  | { status: 'error'; message: string };
+
+function toLibraryItem(item: any): LibraryItem & { body?: string } {
+  return {
+    id: item.slug,
+    slug: item.slug,
+    title: item.title,
+    subtitle: item.subtitle,
+    category: item.category,
+    type: item.type,
+    durationMinutes: item.durationMinutes,
+    isPremium: Boolean(item.isPremium),
+    body: item.body,
+    mediaUrl: item.mediaUrl,
+    listenUrl: item.listenUrl,
+    startsAt: item.startsAt,
+  };
+}
+
 /**
  * Loads one resource from the detail endpoint, which is also the only endpoint
  * that enforces premium entitlement. 403 is reported as `locked` so the screen
@@ -413,21 +443,7 @@ export async function loadResourceDetail(slug: string): Promise<ResourceLoadResu
     });
     const item = data?.item;
     if (!item) return { status: 'not_found' };
-    return {
-      status: 'loaded',
-      resource: {
-        id: item.slug,
-        slug: item.slug,
-        title: item.title,
-        subtitle: item.subtitle,
-        category: item.category,
-        durationMinutes: item.durationMinutes,
-        isPremium: item.isPremium,
-        body: item.body,
-        mediaUrl: item.mediaUrl,
-        listenUrl: item.listenUrl,
-      },
-    };
+    return { status: 'loaded', resource: toLibraryItem(item) };
   } catch (error: any) {
     // An anonymous visitor is not a network failure. Keeping 401 distinct lets
     // the detail screen ask the member to sign in instead of offering a retry
@@ -440,6 +456,30 @@ export async function loadResourceDetail(slug: string): Promise<ResourceLoadResu
     }
     if (error?.status === 404) return { status: 'not_found' };
     return { status: 'error', message: error?.message || 'Could not load this resource.' };
+  }
+}
+
+/**
+ * Loads any content item by slug (webinar/class/podcast/etc.) using the same
+ * entitlement-aware detail endpoint. This keeps premium gating and 401/403/404
+ * handling consistent with resource detail without inventing endpoints.
+ */
+export async function loadContentDetail(slug: string): Promise<ContentLoadResult> {
+  const value = slug.trim();
+  if (!value) return { status: 'not_found' };
+  try {
+    const data = await apiFetch<{ item?: any }>(`/api/content/${encodeURIComponent(value)}`, {
+      method: 'GET',
+      skipUnauthorizedHandler: true,
+    });
+    const item = data?.item;
+    if (!item) return { status: 'not_found' };
+    return { status: 'loaded', item: item as ContentSummary };
+  } catch (error: any) {
+    if (error?.status === 401) return { status: 'unauthorized' };
+    if (error?.status === 403 && error?.code === 'payment_required') return { status: 'locked' };
+    if (error?.status === 404) return { status: 'not_found' };
+    return { status: 'error', message: error?.message || 'Could not load this content.' };
   }
 }
 
@@ -458,6 +498,7 @@ async function loadResourceList(
       title: item.title,
       subtitle: item.subtitle,
       category: item.category,
+      type: item.type,
       durationMinutes: item.durationMinutes,
       isPremium: item.isPremium,
     }));

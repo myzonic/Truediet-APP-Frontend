@@ -8,7 +8,7 @@ import { colors } from '../../theme/colors';
 import { useLayoutMetrics, useResponsiveContentStyle } from '../../theme/responsive';
 import { allArticles } from '../../lib/learnContent';
 import { listRegistrations, registerForSession, unregisterFromSession, Registration } from '../../lib/registrations';
-import { loadLibrary, LibraryItem, ResourceCategory, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, resourceCategoryLabel, searchResources } from '../../lib/contentLibrary';
+import { loadLibrary, LibraryItem, ResourceCategory, loadContentDetail, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, resourceCategoryLabel, searchResources } from '../../lib/contentLibrary';
 import { loadSavedContent, ContentSummary, saveContent, unsaveContent } from '../../lib/content';
 import { listProgress, recordResourceView, completeResource, ResourceProgressItem } from '../../lib/resourceHub';
 
@@ -379,7 +379,18 @@ export function BlogScreen({navigation}:any){
 export function WebinarsScreen({navigation}:any){
   const [items,setItems]=useState<LibraryItem[]>([]);
   const [regs,setRegs]=useState<Registration[]>([]);
-  useEffect(()=>{let active=true;Promise.all([loadLibrary('webinar'),loadLibrary('class')]).then(([a,b])=>{if(active)setItems([...a,...b]);}).catch(()=>undefined);return()=>{active=false;};},[]);
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState('');
+  const [reloadKey,setReloadKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setLoadError('');
+    Promise.all([loadLibrary('webinar',{throwOnError:true}),loadLibrary('class',{throwOnError:true})])
+      .then(([a,b])=>{if(active)setItems([...a,...b]);})
+      .catch((e:any)=>{if(active)setLoadError(e?.message||'Could not load sessions.');})
+      .finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[reloadKey]);
   useFocusEffect(useCallback(()=>{let active=true;listRegistrations().then(r=>{if(active)setRegs(r);}).catch(()=>undefined);return()=>{active=false;};},[]));
   const onUnregister=(reg:Registration)=>{
     Alert.alert('Cancel registration',`Remove your spot for ${reg.title}?`,[
@@ -394,46 +405,248 @@ export function WebinarsScreen({navigation}:any){
       }},
     ]);
   };
-  const sessions=items.map((i:LibraryItem)=>({title:i.title,meta:i.subtitle,live:i.slug.startsWith('webinar-'),detail:i.durationMinutes?i.durationMinutes+' min · '+i.category:(i.subtitle||''),mediaUrl:i.mediaUrl}));
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>WEBINARS & CLASSES</Text><Text style={s.title}>Learn with Maureen.</Text><Text style={s.copy}>Live sessions and recorded classes on practical, evidence-based nutrition topics.</Text>{items.length?null:<Text style={s.hint}>No sessions are scheduled right now.</Text>}{regs.length>0?<><Text style={s.label}>YOUR REGISTRATIONS</Text><View style={s.list}>{regs.map(r=><View key={r.id} style={s.row}><View style={s.rowIcon}><CalendarDays size={21} color={colors.deepTeal}/></View><View style={s.rowText}><Text style={s.rowTitle}>{r.title}</Text><Text style={s.rowSub}>Registered · {new Date(r.registeredAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</Text></View><Pressable onPress={()=>onUnregister(r)} hitSlop={10}><Text style={s.regRemove}>Remove</Text></Pressable></View>)}</View></>:null}<View style={s.list}>{sessions.map((w:any)=><Pressable key={w.title} style={s.card} onPress={()=>navigation.navigate('WebinarDetail',{title:w.title,meta:w.meta,live:w.live,mediaUrl:w.mediaUrl})}><View style={s.cardHead}><View style={[s.badge,w.live?s.badgeLive:s.badgeRec]}><Text style={[s.badgeText,w.live?s.badgeTextLive:s.badgeTextRec]}>{w.live?'LIVE':'RECORDED'}</Text></View><CalendarDays size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{w.title}</Text><Text style={s.cardSummary}>{w.meta}</Text><Text style={s.read}>{w.detail}</Text></Pressable>)}</View></Shell>;
+  // Live sessions are listed first, then recorded classes. Within the live
+  // group a published start time is used for ordering (unknown times last) and
+  // sessions whose start time has passed are not advertised as upcoming. The
+  // list API has no `status` filter, so this is the only reliable signal.
+  const now=Date.now();
+  const sessions=items
+    .map((i:LibraryItem)=>{
+      const start=i.startsAt?new Date(i.startsAt).getTime():NaN;
+      return {slug:i.slug,title:i.title,meta:i.subtitle,live:i.type==='webinar'||(!i.type&&i.slug.startsWith('webinar-')),startsAt:Number.isFinite(start)?start:Number.POSITIVE_INFINITY,detail:i.durationMinutes?i.durationMinutes+' min · '+i.category:(i.subtitle||''),mediaUrl:i.mediaUrl};
+    })
+    .filter((s)=>!s.live||s.startsAt>=now)
+    .sort((a,b)=>a.live!==b.live?(a.live?-1:1):a.live? a.startsAt-b.startsAt : 0);
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>WEBINARS & CLASSES</Text>
+    <Text style={s.title}>Learn with Maureen.</Text>
+    <Text style={s.copy}>Live sessions and recorded classes on practical, evidence-based nutrition topics.</Text>
+    {regs.length>0?<><Text style={s.label}>YOUR REGISTRATIONS</Text><View style={s.list}>{regs.map(r=><View key={r.id} style={s.row}><View style={s.rowIcon}><CalendarDays size={21} color={colors.deepTeal}/></View><View style={s.rowText}><Text style={s.rowTitle}>{r.title}</Text><Text style={s.rowSub}>Registered · {new Date(r.registeredAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</Text></View><Pressable onPress={()=>onUnregister(r)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Cancel registration for ${r.title}`} style={{minHeight:44,minWidth:64,alignItems:'flex-end',justifyContent:'center'}}><Text style={s.regRemove}>Remove</Text></Pressable></View>)}</View></>:null}
+    {loading?<View style={s.loadingRow}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading webinars and classes"/><Text style={s.hint}>Loading sessions…</Text></View>:loadError?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load sessions.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again.</Text>
+      <Pressable onPress={()=>setReloadKey(key=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load sessions" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable>
+    </View>:<>
+      {items.length?null:<Text style={s.hint}>No sessions are scheduled right now.</Text>}
+      <View style={s.list}>{sessions.map((w:any)=><Pressable key={w.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('WebinarDetail',{slug:w.slug,title:w.title,meta:w.meta,live:w.live,mediaUrl:w.mediaUrl})} accessibilityRole="button" accessibilityLabel={`${w.live?'Live webinar':'Recorded class'}: ${w.title}. ${w.meta||''}`} accessibilityHint="Opens the session details"><View style={s.cardHead}><View style={[s.badge,w.live?s.badgeLive:s.badgeRec]}><Text style={[s.badgeText,w.live?s.badgeTextLive:s.badgeTextRec]}>{w.live?'LIVE':'RECORDED'}</Text></View><CalendarDays size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{w.title}</Text><Text style={s.cardSummary}>{w.meta}</Text><Text style={s.read}>{w.detail}</Text></Pressable>)}</View>
+    </>}
+  </Shell>;
+}
+
+function formatSessionStart(value?: string): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})} · ${date.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}`;
 }
 
 export function WebinarDetailScreen({navigation,route}:any){
-  const title=route.params?.title||'A True Diet class';
-  const meta=route.params?.meta||'Live class';
-  const live=route.params?.live!==false;
-  const mediaUrl=route.params?.mediaUrl as string|undefined;
+  const paramSlug=typeof route?.params?.slug==='string'?route.params.slug.trim():'';
+  const fallbackTitle=route?.params?.title||'A True Diet class';
+  const fallbackMeta=route?.params?.meta||'Live class';
+  const fallbackLive=route?.params?.live!==false;
+  const fallbackMediaUrl=route?.params?.mediaUrl as string|undefined;
+  const [item,setItem]=useState<ContentSummary|null>(null);
+  const [status,setStatus]=useState<'loading'|'ready'|'not_found'|'error'|'locked'|'unauthorized'>(paramSlug?'loading':'ready');
+  const [reloadKey,setReloadKey]=useState(0);
+  const [registration,setRegistration]=useState<Registration|null>(null);
   const [busy,setBusy]=useState(false);
+  const [needsSignIn,setNeedsSignIn]=useState(false);
   const [error,setError]=useState('');
+  const busyRef=useRef(false);
+  const registeredLocallyRef=useRef(false);
+  const title=item?.title||fallbackTitle;
+  const live=item?item.type==='webinar':fallbackLive;
+  const mediaUrl=item?.mediaUrl||fallbackMediaUrl;
+  const meta=item?.startsAt?formatSessionStart(item.startsAt):(item?.subtitle||fallbackMeta);
+  const slug=item?.slug||paramSlug;
+
+  useEffect(()=>{
+    let active=true;
+    setError('');
+    setNeedsSignIn(false);
+    setRegistration(null);
+    registeredLocallyRef.current=false;
+    if(!paramSlug){
+      setItem(null);
+      setStatus('ready');
+      return()=>{active=false;};
+    }
+    setItem(null);
+    setStatus('loading');
+    loadContentDetail(paramSlug).then((result)=>{
+      if(!active)return;
+      if(result.status==='loaded'){
+        setItem(result.item);
+        setStatus('ready');
+        return;
+      }
+      setStatus(result.status==='locked'?'locked':result.status==='unauthorized'?'unauthorized':result.status==='not_found'?'not_found':'error');
+    }).catch(()=>{if(active)setStatus('error');});
+    return()=>{active=false;};
+  },[paramSlug,reloadKey]);
+
+  useFocusEffect(useCallback(()=>{
+    let active=true;
+    listRegistrations({skipUnauthorizedHandler:true}).then((rows)=>{
+      if(!active||registeredLocallyRef.current)return;
+      const match=rows.find((row)=>Boolean(slug)?row.slug===slug:row.title===fallbackTitle);
+      setRegistration(match||null);
+    }).catch(()=>{/* anonymous or offline: the register button stays available */});
+    return()=>{active=false;};
+  },[slug,fallbackTitle]));
+
   const openRecording=()=>{
     // Only open a real published recording; never imply one exists.
-    if(!mediaUrl){Alert.alert('Recording unavailable','This recording is not available to play.');return;}
+    if(!mediaUrl){Alert.alert('Recording unavailable','This recording is not available to play yet.');return;}
     Linking.openURL(mediaUrl).catch(()=>Alert.alert('Unable to Open Recording','Could not launch the recording on your device.'));
   };
+
   const onRegister=async()=>{
-    if(busy)return;
-    setBusy(true);setError('');
+    if(busyRef.current||registration)return;
+    busyRef.current=true;
+    setBusy(true);setError('');setNeedsSignIn(false);
     try{
       // The registration is stored in the database, so it can be listed on
       // any device the member signs in from.
-      await registerForSession({
+      const saved=await registerForSession({
         title,
-        slug:title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),
+        slug:slug||title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),
         kind:live?'webinar':'class',
-      });
+      },{skipUnauthorizedHandler:true});
+      registeredLocallyRef.current=true;
+      setRegistration(saved);
       navigation.navigate('WebinarConfirmation',{title});
     }catch(e:any){
-      setError(e?.message||'Could not register for this session.');
-    }finally{setBusy(false);}
+      if(e?.status===401){setNeedsSignIn(true);}
+      else{setError(e?.message||'Could not register for this session.');}
+    }finally{
+      busyRef.current=false;
+      setBusy(false);
+    }
   };
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>{live?'LIVE WEBINAR':'RECORDED CLASS'}</Text><Text style={s.title}>{title}</Text><Text style={s.meta}>{meta}</Text><View style={s.callout}><Text style={s.calloutLabel}>WHAT YOU'LL LEARN</Text><Text style={s.calloutText}>A practical, evidence-based walkthrough with time for educational questions. No rigid food rules - just context you can apply.</Text></View>{[['Format','45-60 minutes, presentation plus Q&A.'],['Who it is for','Anyone who wants clearer, calmer nutrition understanding.'],['What to bring','A question you have been wondering about - and curiosity.']].map(([h,b])=><View key={h} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>)}{error?<Text style={s.error}>{error}</Text>:null}<Pressable style={[s.cta,busy&&{opacity:.6}]} disabled={busy} onPress={()=>live?onRegister():openRecording()}><Text style={s.ctaText}>{busy?'Registering...':(live?'Register for Webinar':'Watch Recording')}</Text></Pressable></Shell>;
+
+  const backToWebinars=<Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to webinars" style={({pressed})=>[s.link,pressed&&s.pressed]}><Text style={s.linkText}>Back to webinars</Text></Pressable>;
+
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>{status==='locked'?'PREMIUM CLASS':live?'LIVE WEBINAR':'RECORDED CLASS'}</Text>
+    {status==='loading'?<>
+      <Text style={s.title} accessibilityRole="header">{fallbackTitle}</Text>
+      <View style={s.loadingRow}>
+        <ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this session"/>
+        <Text style={s.hint}>Loading this session…</Text>
+      </View>
+    </>:status==='not_found'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>This session isn't available.</Text>
+      <Text style={s.stateCopy}>It may have been removed, or the link may be out of date. Go back to Webinars to keep browsing.</Text>
+      <Pressable onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back to webinars" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
+        <Text style={s.retryText}>Back to webinars</Text>
+      </Pressable>
+    </View>:status==='error'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load this session.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again, or go back to Webinars.</Text>
+      <Pressable onPress={()=>setReloadKey((key)=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load this session" style={({pressed})=>[s.retry,pressed&&s.pressed]}>
+        <Text style={s.retryText}>Try again</Text>
+      </Pressable>
+    </View>:status==='unauthorized'?<View style={s.stateCard} accessibilityRole="alert">
+      <LockKeyhole size={30} color={colors.deepTeal}/>
+      <Text style={s.stateTitle}>Sign in to open this session.</Text>
+      <Text style={s.stateCopy}>This session is part of True Diet membership and is available to signed-in members. Sign in to continue.</Text>
+      <Pressable onPress={()=>navigation.navigate('Login')} accessibilityRole="button" accessibilityLabel="Sign in to open this session" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+        <Text style={s.ctaText}>Sign in</Text>
+      </Pressable>
+      {backToWebinars}
+    </View>:status==='locked'?<>
+      <Text style={s.title} accessibilityRole="header">{fallbackTitle}</Text>
+      <View style={s.stateCard}>
+        <LockKeyhole size={30} color={colors.deepTeal}/>
+        <Text style={s.stateTitle}>This class is part of True Diet membership.</Text>
+        <Text style={s.stateCopy}>Upgrade to open this session and the rest of the premium class library.</Text>
+        <Pressable onPress={()=>navigation.navigate('FreePremium')} accessibilityRole="button" accessibilityLabel="View membership options" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+          <Text style={s.ctaText}>View membership options</Text>
+        </Pressable>
+        {backToWebinars}
+      </View>
+    </>:<>
+      <Text style={s.title} accessibilityRole="header">{title}</Text>
+      <Text style={s.meta}>{meta}</Text>
+      <View style={s.callout}>
+        <Text style={s.calloutLabel}>WHAT YOU'LL LEARN</Text>
+        {/* The approved Screen 26 copy describes this specific webinar; other sessions keep the neutral description so their content is not mislabelled. */}
+        <Text style={s.calloutText}>{slug==='webinar-nutrition-labels-without-fear'?'A practical class on reading nutrition labels with context. Includes time for educational questions.':'A practical, evidence-based walkthrough with time for educational questions. No rigid food rules - just context you can apply.'}</Text>
+      </View>
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>Format</Text>
+        <Text style={s.sectionText}>{live?(item?.durationMinutes?`${item.durationMinutes} minutes, presentation plus time for questions.`:'A live presentation with time for educational questions.'):(item?.durationMinutes?`${item.durationMinutes} minute recorded lesson you can watch at your own pace.`:'A recorded lesson you can watch at your own pace.')}</Text>
+      </View>
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>Who it is for</Text>
+        <Text style={s.sectionText}>Anyone who wants clearer, calmer nutrition understanding.</Text>
+      </View>
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>{live?'What to bring':'Before you watch'}</Text>
+        <Text style={s.sectionText}>{live?'A question you have been wondering about - and curiosity.':'A little quiet time and something to take notes with, if that helps.'}</Text>
+      </View>
+      {registration?<View style={s.stateCard} accessibilityRole="summary">
+        <CalendarDays size={30} color={colors.green}/>
+        <Text style={s.stateTitle}>You're registered.</Text>
+        <Text style={s.stateCopy}>Your spot for {title} is saved. You can review or remove this registration in Webinars.</Text>
+        <Text style={s.stateNote}>A join link and reminder will appear here once the host publishes them.</Text>
+        <Pressable onPress={()=>navigation.navigate('Webinars')} accessibilityRole="button" accessibilityLabel="View my webinar registrations" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+          <Text style={s.ctaText}>View my registrations</Text>
+        </Pressable>
+      </View>:<>
+        {needsSignIn?<View style={s.stateCard} accessibilityRole="alert">
+          <Text style={s.stateTitle}>Sign in to register.</Text>
+          <Text style={s.stateCopy}>Create an account or sign in to save your spot for this session.</Text>
+          <Pressable onPress={()=>navigation.navigate('Login')} accessibilityRole="button" accessibilityLabel="Sign in to register" style={({pressed})=>[s.cta,pressed&&s.pressed]}>
+            <Text style={s.ctaText}>Sign in</Text>
+          </Pressable>
+        </View>:null}
+        {error?<Text style={s.error}>{error}</Text>:null}
+        <Pressable
+          style={({pressed})=>[s.cta,busy&&{opacity:.6},pressed&&!busy&&s.pressed]}
+          disabled={busy}
+          onPress={()=>live?onRegister():openRecording()}
+          accessibilityRole="button"
+          accessibilityLabel={busy?'Registering for webinar':live?'Register for Webinar':'Watch Recording'}
+          accessibilityState={{disabled:busy,busy:busy}}
+        >
+          <Text style={s.ctaText}>{busy?'Registering...':(live?'Register for Webinar':'Watch Recording')}</Text>
+        </Pressable>
+      </>}
+    </>}
+  </Shell>;
 }
 
 export function RecordedClassesScreen({navigation}:any){
   const [items,setItems]=useState<LibraryItem[]>([]);
-  useEffect(()=>{let active=true;loadLibrary('class').then(r=>{if(active)setItems(r);}).catch(()=>undefined);return()=>{active=false;};},[]);
-  const recorded=items.map((i:LibraryItem)=>({title:i.title,meta:i.subtitle,detail:i.durationMinutes?i.durationMinutes+' min · '+i.category:(i.subtitle||''),mediaUrl:i.mediaUrl}));
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>RECORDED CLASSES</Text><Text style={s.title}>Keep learning on your time.</Text><Text style={s.copy}>Replay practical, evidence-based lessons whenever you need them.</Text>{items.length?null:<Text style={s.hint}>No recordings are available right now.</Text>}<View style={s.list}>{recorded.map((w:any)=><Pressable key={w.title} style={s.card} onPress={()=>navigation.navigate('WebinarDetail',{title:w.title,meta:w.meta,live:false,mediaUrl:w.mediaUrl})}><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>RECORDED</Text></View><Play size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{w.title}</Text><Text style={s.read}>{w.detail}</Text></Pressable>)}</View></Shell>;
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState('');
+  const [reloadKey,setReloadKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setLoadError('');
+    loadLibrary('class',{throwOnError:true})
+      .then(r=>{if(active)setItems(r);})
+      .catch((e:any)=>{if(active)setLoadError(e?.message||'Could not load recordings.');})
+      .finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[reloadKey]);
+  const recorded=items.map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle,detail:i.durationMinutes?i.durationMinutes+' min · '+i.category:(i.subtitle||''),mediaUrl:i.mediaUrl}));
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>RECORDED CLASSES</Text>
+    <Text style={s.title}>Keep learning on your time.</Text>
+    <Text style={s.copy}>Replay practical, evidence-based lessons whenever you need them.</Text>
+    {loading?<View style={s.loadingRow}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading recorded classes"/><Text style={s.hint}>Loading recordings…</Text></View>:loadError?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load recordings.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again.</Text>
+      <Pressable onPress={()=>setReloadKey(key=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load recordings" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable>
+    </View>:<>
+      {items.length?null:<Text style={s.hint}>No recordings are available right now.</Text>}
+      <View style={s.list}>{recorded.map((w:any)=><Pressable key={w.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('WebinarDetail',{slug:w.slug,title:w.title,meta:w.meta,live:false,mediaUrl:w.mediaUrl})} accessibilityRole="button" accessibilityLabel={`Recorded class: ${w.title}. ${w.meta||''}`} accessibilityHint="Opens the class details"><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>RECORDED</Text></View><Play size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{w.title}</Text><Text style={s.read}>{w.detail}</Text></Pressable>)}</View>
+    </>}
+  </Shell>;
 }
 
 
@@ -457,4 +670,4 @@ export function PodcastDetailScreen({navigation,route}:any){
   return <Shell navigation={navigation}><Text style={s.eyebrow}>PODCAST EPISODE</Text><Text style={s.title}>{title}</Text><Text style={s.meta}>{meta}</Text><View style={s.callout}><Text style={s.calloutLabel}>EPISODE NOTES</Text><Text style={s.calloutText}>A calm, practical conversation about how nutrition information reaches us, why simple messages spread, and how to think about food with more context.</Text></View>{[['Key takeaways','Nutrition claims are easier to repeat than to verify. Look for the broader evidence, not a single headline.'],['Related resources','Pair this episode with the Myths & Misinformation topic in the Learn library.'],['Listen','Open the episode link below to listen on its published platform.']].map(([h,b])=><View key={h} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>)}<Pressable style={s.cta} onPress={openListen}><Text style={s.ctaText}>Open Listen Link</Text></Pressable></Shell>;
 }
 
-const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'},disclaimer:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:22}});
+const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},stateNote:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.muted,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'},disclaimer:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:22}});
