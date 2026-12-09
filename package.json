@@ -43,6 +43,7 @@
     "react-native-web": "^0.19.13"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@react-native/metro-config": "^0.76.0",
     "@types/react": "~18.3.12",
     "expo-build-properties": "^0.13.3",

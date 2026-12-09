@@ -460,6 +460,10 @@ export function WebinarDetailScreen({navigation,route}:any){
   const mediaUrl=item?.mediaUrl||fallbackMediaUrl;
   const meta=item?.startsAt?formatSessionStart(item.startsAt):(item?.subtitle||fallbackMeta);
   const slug=item?.slug||paramSlug;
+  // Screen 26 detail metadata: capacity and join link come from the same
+  // content-detail response (joinUrl is only present for registrants/staff).
+  const contentMeta=item;
+  const maybeJoinUrl=item?.joinUrl;
 
   useEffect(()=>{
     let active=true;
@@ -509,6 +513,7 @@ export function WebinarDetailScreen({navigation,route}:any){
   const cap = contentMeta?.capacity;
   const reg = contentMeta?.currentRegistrations;
 
+  let capacityInfo: string;
   if (cap === null || cap === undefined) {
     // NULL capacity = unlimited
     capacityInfo = 'Unlimited seats';
@@ -540,12 +545,6 @@ export function WebinarDetailScreen({navigation,route}:any){
       },{skipUnauthorizedHandler:true});
       registeredLocallyRef.current=true;
       setRegistration(saved);
-      // If the server returned a 409 capacity_full, inform the user.
-      if (saved && saved.error === 'capacity_full') {
-        setError('This webinar is at full capacity. Please try again later.');
-        setBusy(false);
-        return;
-      }
       navigation.navigate('WebinarConfirmation',{title});
     }catch(e:any){
       // 409 from the server (capacity full) comes through as a caught error.
@@ -645,10 +644,10 @@ export function WebinarDetailScreen({navigation,route}:any){
         </View>:null}
         {error?<Text style={s.error}>{error}</Text>:null}
         {/* Show full state when at capacity (no seats remaining). */}
-        {contentMeta?.capacity !== undefined && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0 && <Text style={s.error}>This webinar is at full capacity.</Text>}
+        {contentMeta?.capacity != null && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0 && <Text style={s.error}>This webinar is at full capacity.</Text>}
         <Pressable
           style={({pressed})=>[s.cta,busy&&{opacity:.6},pressed&&!busy&&s.pressed]}
-          disabled={busy || (contentMeta?.capacity !== undefined && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0)}
+          disabled={busy || (contentMeta?.capacity != null && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0)}
           onPress={()=>live?onRegister():openRecording()}
           accessibilityRole="button"
           accessibilityLabel={busy?'Registering for webinar':live?'Register for Webinar':'Watch Recording'}

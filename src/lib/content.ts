@@ -20,6 +20,11 @@ export interface ContentSummary {
   listenUrl?: string;
   episodeNumber?: number;
   startsAt?: string;
+  // Screen 26 webinar detail fields. joinUrl is only returned by the API for
+  // registrants (or staff); capacity null/absent means unlimited seats.
+  joinUrl?: string;
+  capacity?: number | null;
+  currentRegistrations?: number;
 }
 
 export interface SaveMeta {

@@ -47,6 +47,10 @@ deliverables/
 # Local QA screenshots
 artifacts/
 
+# Playwright output
+test-results/
+playwright-report/
+
 # The backend is its own repository (myzonic/Truediet-APP-Backend).
 # It must never be embedded in the frontend repo.
 server/
