@@ -502,6 +502,30 @@ export function WebinarDetailScreen({navigation,route}:any){
     Linking.openURL(mediaUrl).catch(()=>Alert.alert('Unable to Open Recording','Could not launch the recording on your device.'));
   };
 
+  // Compute remaining seat availability from the content detail's capacity
+  // and current registration count. Capacity is the maximum; currentRegistrations
+  // is the actual number of registrations. Remaining = capacity - currentRegistrations.
+  // NULL capacity means unlimited; never arithmetic with null/undefined.
+  const cap = contentMeta?.capacity;
+  const reg = contentMeta?.currentRegistrations;
+
+  if (cap === null || cap === undefined) {
+    // NULL capacity = unlimited
+    capacityInfo = 'Unlimited seats';
+  } else if (cap === 0) {
+    // Explicit zero capacity
+    capacityInfo = 'Full (0 seats)';
+  } else if (reg === undefined) {
+    // Capacity known but registration count unavailable
+    capacityInfo = `Maximum capacity: ${cap}`;
+  } else if (cap - reg <= 0) {
+    // At or over capacity
+    capacityInfo = 'Full (0 seats)';
+  } else {
+    // Normal case: remaining seats
+    capacityInfo = `${cap - reg} seats available of ${cap}`;
+  }
+
   const onRegister=async()=>{
     if(busyRef.current||registration)return;
     busyRef.current=true;
@@ -516,9 +540,17 @@ export function WebinarDetailScreen({navigation,route}:any){
       },{skipUnauthorizedHandler:true});
       registeredLocallyRef.current=true;
       setRegistration(saved);
+      // If the server returned a 409 capacity_full, inform the user.
+      if (saved && saved.error === 'capacity_full') {
+        setError('This webinar is at full capacity. Please try again later.');
+        setBusy(false);
+        return;
+      }
       navigation.navigate('WebinarConfirmation',{title});
     }catch(e:any){
-      if(e?.status===401){setNeedsSignIn(true);}
+      // 409 from the server (capacity full) comes through as a caught error.
+      if(e?.status===409){setError('This webinar is at full capacity. Please try again later.');}
+      else if(e?.status===401){setNeedsSignIn(true);}
       else{setError(e?.message||'Could not register for this session.');}
     }finally{
       busyRef.current=false;
@@ -575,6 +607,14 @@ export function WebinarDetailScreen({navigation,route}:any){
         {/* The approved Screen 26 copy describes this specific webinar; other sessions keep the neutral description so their content is not mislabelled. */}
         <Text style={s.calloutText}>{slug==='webinar-nutrition-labels-without-fear'?'A practical class on reading nutrition labels with context. Includes time for educational questions.':'A practical, evidence-based walkthrough with time for educational questions. No rigid food rules - just context you can apply.'}</Text>
       </View>
+      {/* Capacity and join link display */}
+      {maybeJoinUrl && <View style={s.stateCard} accessibilityRole="summary">
+        <Text style={s.stateTitle}>{live ? 'Join link' : 'Recording available'}</Text>
+        <Text style={s.stateCopy}>
+          {maybeJoinUrl}
+        </Text>
+        {contentMeta?.capacity !== undefined && <Text style={s.stateNote}>Seats: {capacityInfo}</Text>}
+      </View>}
       <View style={s.section}>
         <Text style={s.sectionTitle}>Format</Text>
         <Text style={s.sectionText}>{live?(item?.durationMinutes?`${item.durationMinutes} minutes, presentation plus time for questions.`:'A live presentation with time for educational questions.'):(item?.durationMinutes?`${item.durationMinutes} minute recorded lesson you can watch at your own pace.`:'A recorded lesson you can watch at your own pace.')}</Text>
@@ -604,13 +644,14 @@ export function WebinarDetailScreen({navigation,route}:any){
           </Pressable>
         </View>:null}
         {error?<Text style={s.error}>{error}</Text>:null}
+        {/* Show full state when at capacity (no seats remaining). */}
+        {contentMeta?.capacity !== undefined && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0 && <Text style={s.error}>This webinar is at full capacity.</Text>}
         <Pressable
           style={({pressed})=>[s.cta,busy&&{opacity:.6},pressed&&!busy&&s.pressed]}
-          disabled={busy}
+          disabled={busy || (contentMeta?.capacity !== undefined && contentMeta.currentRegistrations !== undefined && contentMeta.capacity - contentMeta.currentRegistrations <= 0)}
           onPress={()=>live?onRegister():openRecording()}
           accessibilityRole="button"
           accessibilityLabel={busy?'Registering for webinar':live?'Register for Webinar':'Watch Recording'}
-          accessibilityState={{disabled:busy,busy:busy}}
         >
           <Text style={s.ctaText}>{busy?'Registering...':(live?'Register for Webinar':'Watch Recording')}</Text>
         </Pressable>
