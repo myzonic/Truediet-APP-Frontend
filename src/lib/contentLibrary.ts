@@ -310,6 +310,8 @@ export interface LibraryItem {
   /** Content type from the API (`webinar`, `class`, `resource`, ...). */
   type?: string;
   durationMinutes?: number;
+  /** Episode number for podcasts; newest-first ordering uses it. */
+  episodeNumber?: number;
   isPremium: boolean;
   /** Direct video URL for a recorded class/webinar, when it has been published. */
   mediaUrl?: string;
@@ -337,6 +339,7 @@ export async function loadLibrary(
       isPremium: item.isPremium,
       mediaUrl: item.mediaUrl,
       listenUrl: item.listenUrl,
+      episodeNumber: item.episodeNumber,
       startsAt: item.startsAt,
     }));
   } catch (error) {

@@ -693,9 +693,37 @@ export function RecordedClassesScreen({navigation}:any){
 
 export function PodcastScreen({navigation}:any){
   const [items,setItems]=useState<LibraryItem[]>([]);
-  useEffect(()=>{let active=true;loadLibrary('podcast').then(r=>{if(active)setItems(r);}).catch(()=>undefined);return()=>{active=false;};},[]);
-  const episodes=items.map((i:LibraryItem)=>({title:i.title,meta:i.subtitle,id:i.slug.replace(/^podcast-/,''),listenUrl:i.listenUrl}));
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>TRUE DIET PODCAST</Text><Text style={s.title}>Nutrition conversations with context.</Text><Text style={s.copy}>Practical discussions about how nutrition information reaches us and how to think about food with more context.</Text>{items.length?null:<Text style={s.hint}>No episodes are available right now.</Text>}<View style={s.list}>{episodes.map((e:any)=><Pressable key={e.title} style={s.card} onPress={()=>navigation.navigate('PodcastDetail',{title:e.title,meta:e.meta,id:e.id,listenUrl:e.listenUrl})}><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>EPISODE</Text></View><Headphones size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{e.title}</Text><Text style={s.cardSummary}>{e.meta}</Text></Pressable>)}</View></Shell>;
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState('');
+  const [reloadKey,setReloadKey]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    setLoading(true);setLoadError('');
+    loadLibrary('podcast',{throwOnError:true})
+      .then(r=>{if(active)setItems(r);})
+      .catch((e:any)=>{if(active)setLoadError(e?.message||'Could not load episodes.');})
+      .finally(()=>{if(active)setLoading(false);});
+    return()=>{active=false;};
+  },[reloadKey]);
+  // Newest episode first (spec: sorted by episodeNumber desc); episodes
+  // without a number keep their server order after the numbered ones.
+  const episodes=items
+    .slice()
+    .sort((a,b)=>(b.episodeNumber??Number.NEGATIVE_INFINITY)-(a.episodeNumber??Number.NEGATIVE_INFINITY))
+    .map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle,id:i.slug.replace(/^podcast-/,''),listenUrl:i.listenUrl}));
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>TRUE DIET PODCAST</Text>
+    <Text style={s.title} accessibilityRole="header">Nutrition conversations with context.</Text>
+    <Text style={s.copy}>Practical discussions about how nutrition information reaches us and how to think about food with more context.</Text>
+    {loading?<View style={s.loadingRow}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading podcast episodes"/><Text style={s.hint}>Loading episodes…</Text></View>:loadError?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load episodes.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again.</Text>
+      <Pressable onPress={()=>setReloadKey(key=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load episodes" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable>
+    </View>:<>
+      {items.length?null:<Text style={s.hint}>No episodes are available right now.</Text>}
+      <View style={s.list}>{episodes.map((e)=><Pressable key={e.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('PodcastDetail',{title:e.title,meta:e.meta,id:e.id,listenUrl:e.listenUrl})} accessibilityRole="button" accessibilityLabel={`Podcast episode: ${e.title}. ${e.meta||''}`} accessibilityHint="Opens the episode details"><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>EPISODE</Text></View><Headphones size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{e.title}</Text><Text style={s.cardSummary}>{e.meta}</Text></Pressable>)}</View>
+    </>}
+  </Shell>;
 }
 
 export function PodcastDetailScreen({navigation,route}:any){
