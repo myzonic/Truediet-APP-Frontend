@@ -673,10 +673,10 @@ export function RecordedClassesScreen({navigation}:any){
       .finally(()=>{if(active)setLoading(false);});
     return()=>{active=false;};
   },[reloadKey]);
-  const recorded=items.map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle,detail:i.durationMinutes?i.durationMinutes+' min · '+i.category:(i.subtitle||''),mediaUrl:i.mediaUrl}));
+  const recorded=items.map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle,detail:i.durationMinutes?`${i.durationMinutes} min${i.category?' · '+i.category:''}`:(i.subtitle||''),mediaUrl:i.mediaUrl}));
   return <Shell navigation={navigation}>
     <Text style={s.eyebrow}>RECORDED CLASSES</Text>
-    <Text style={s.title}>Keep learning on your time.</Text>
+    <Text style={s.title} accessibilityRole="header">Keep learning on your time.</Text>
     <Text style={s.copy}>Replay practical, evidence-based lessons whenever you need them.</Text>
     {loading?<View style={s.loadingRow}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading recorded classes"/><Text style={s.hint}>Loading recordings…</Text></View>:loadError?<View style={s.stateCard} accessibilityRole="alert">
       <Text style={s.stateTitle}>We couldn't load recordings.</Text>
