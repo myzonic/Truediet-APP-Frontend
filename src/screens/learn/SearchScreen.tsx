@@ -96,7 +96,7 @@ function serverResult(navigation: any, item: ContentSummary): SearchResult {
       return {
         ...base,
         open: () =>
-          navigation.navigate('PodcastDetail', { id: slug, title: item.title, meta: item.subtitle }),
+          navigation.navigate('PodcastDetail', { slug, title: item.title, meta: item.subtitle }),
       };
     case 'webinar':
     case 'class':

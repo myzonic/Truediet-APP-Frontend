@@ -416,6 +416,7 @@ function toLibraryItem(item: any): LibraryItem & { body?: string } {
     category: item.category,
     type: item.type,
     durationMinutes: item.durationMinutes,
+    episodeNumber: item.episodeNumber,
     isPremium: Boolean(item.isPremium),
     body: item.body,
     mediaUrl: item.mediaUrl,

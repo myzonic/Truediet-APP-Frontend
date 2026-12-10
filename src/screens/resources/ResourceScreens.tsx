@@ -9,6 +9,7 @@ import { useLayoutMetrics, useResponsiveContentStyle } from '../../theme/respons
 import { allArticles } from '../../lib/learnContent';
 import { listRegistrations, registerForSession, unregisterFromSession, Registration } from '../../lib/registrations';
 import { loadLibrary, LibraryItem, ResourceCategory, loadContentDetail, loadResourceCategories, loadResourceDetail, parseResourceSections, loadResourceRecommended, loadResourceRecentlyAdded, resourceCategoryLabel, searchResources } from '../../lib/contentLibrary';
+import { safeHttpsUrl, resolvePodcastSlugFromEpisodes, cleanEpisodeNotes } from '../../lib/podcast';
 import { loadSavedContent, ContentSummary, saveContent, unsaveContent } from '../../lib/content';
 import { listProgress, recordResourceView, completeResource, ResourceProgressItem } from '../../lib/resourceHub';
 
@@ -710,7 +711,7 @@ export function PodcastScreen({navigation}:any){
   const episodes=items
     .slice()
     .sort((a,b)=>(b.episodeNumber??Number.NEGATIVE_INFINITY)-(a.episodeNumber??Number.NEGATIVE_INFINITY))
-    .map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle,id:i.slug.replace(/^podcast-/,''),listenUrl:i.listenUrl}));
+    .map((i:LibraryItem)=>({slug:i.slug,title:i.title,meta:i.subtitle}));
   return <Shell navigation={navigation}>
     <Text style={s.eyebrow}>TRUE DIET PODCAST</Text>
     <Text style={s.title} accessibilityRole="header">Nutrition conversations with context.</Text>
@@ -721,21 +722,102 @@ export function PodcastScreen({navigation}:any){
       <Pressable onPress={()=>setReloadKey(key=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load episodes" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable>
     </View>:<>
       {items.length?null:<Text style={s.hint}>No episodes are available right now.</Text>}
-      <View style={s.list}>{episodes.map((e)=><Pressable key={e.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('PodcastDetail',{title:e.title,meta:e.meta,id:e.id,listenUrl:e.listenUrl})} accessibilityRole="button" accessibilityLabel={`Podcast episode: ${e.title}. ${e.meta||''}`} accessibilityHint="Opens the episode details"><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>EPISODE</Text></View><Headphones size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{e.title}</Text><Text style={s.cardSummary}>{e.meta}</Text></Pressable>)}</View>
+      <View style={s.list}>{episodes.map((e)=><Pressable key={e.slug} style={({pressed})=>[s.card,pressed&&s.pressed]} onPress={()=>navigation.navigate('PodcastDetail',{slug:e.slug,title:e.title,meta:e.meta})} accessibilityRole="button" accessibilityLabel={`Podcast episode: ${e.title}. ${e.meta||''}`} accessibilityHint="Opens the episode details"><View style={s.cardHead}><View style={[s.badge,s.badgeRec]}><Text style={[s.badgeText,s.badgeTextRec]}>EPISODE</Text></View><Headphones size={16} color={colors.muted}/></View><Text style={s.cardTitle}>{e.title}</Text><Text style={s.cardSummary}>{e.meta}</Text></Pressable>)}</View>
     </>}
   </Shell>;
 }
 
 export function PodcastDetailScreen({navigation,route}:any){
-  const title=route.params?.title||'A True Diet episode';
-  const meta=route.params?.meta||'Episode';
-  const listenUrl=route.params?.listenUrl as string|undefined;
+  const params=route?.params||{};
+  const routeTitle=typeof params.title==='string'?params.title:'';
+  const [item,setItem]=useState<(LibraryItem & { body?: string })|null>(null);
+  const [status,setStatus]=useState<'loading'|'ready'|'missing'|'not_found'|'ambiguous'|'locked'|'error'>('loading');
+  const [reloadKey,setReloadKey]=useState(0);
+
+  useEffect(()=>{
+    let active=true;
+    setItem(null);setStatus('loading');
+    (async()=>{
+      try{
+        // Prefer the canonical slug. Legacy ids (stripped `podcast-` prefix) and
+        // title-only entries (Saved Content) are resolved against real records.
+        let resolution;
+        const directSlug=typeof params.slug==='string'?params.slug.trim():'';
+        if(directSlug){
+          resolution={slug:directSlug};
+        }else{
+          const episodes=await loadLibrary('podcast',{throwOnError:true});
+          if(!active)return;
+          resolution=resolvePodcastSlugFromEpisodes(episodes,params);
+        }
+        if(!active)return;
+        if('error' in resolution){setStatus(resolution.error);return;}
+        // The route never supplies the listen link as authoritative data -
+        // the canonical record is fetched from the API.
+        const result=await loadResourceDetail(resolution.slug);
+        if(!active)return;
+        if(result.status==='loaded'){setItem(result.resource);setStatus('ready');}
+        else if(result.status==='not_found')setStatus('not_found');
+        else if(result.status==='locked')setStatus('locked');
+        else if(result.status==='unauthorized')setStatus('not_found');
+        else setStatus('error');
+      }catch{if(active)setStatus('error');}
+    })();
+    return()=>{active=false;};
+  },[params.slug,params.id,params.title,reloadKey]);
+
+  const title=item?.title||routeTitle||'A calmer way to think about food.';
+  const meta=item?[item.episodeNumber?`Episode ${item.episodeNumber}`:null,item.durationMinutes?`${item.durationMinutes} min`:null,item.category].filter(Boolean).join(' · '):'';
+  const notes=cleanEpisodeNotes(item?.body);
+  // Only a genuine https URL with a hostname is ever offered or opened.
+  const listenHref=safeHttpsUrl(item?.listenUrl);
+
   const openListen=()=>{
-    // Stream only a real published episode; otherwise say so plainly.
-    if(!listenUrl){Alert.alert('Episode unavailable','This episode is not available to stream.');return;}
-    Linking.openURL(listenUrl).catch(()=>Alert.alert('Unable to Open Episode','Could not launch the episode on your device.'));
+    if(!listenHref)return;
+    Linking.openURL(listenHref).catch(()=>Alert.alert('Unable to Open Episode','Could not launch the episode on your device.'));
   };
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>PODCAST EPISODE</Text><Text style={s.title}>{title}</Text><Text style={s.meta}>{meta}</Text><View style={s.callout}><Text style={s.calloutLabel}>EPISODE NOTES</Text><Text style={s.calloutText}>A calm, practical conversation about how nutrition information reaches us, why simple messages spread, and how to think about food with more context.</Text></View>{[['Key takeaways','Nutrition claims are easier to repeat than to verify. Look for the broader evidence, not a single headline.'],['Related resources','Pair this episode with the Myths & Misinformation topic in the Learn library.'],['Listen','Open the episode link below to listen on its published platform.']].map(([h,b])=><View key={h} style={s.section}><Text style={s.sectionTitle}>{h}</Text><Text style={s.sectionText}>{b}</Text></View>)}<Pressable style={s.cta} onPress={openListen}><Text style={s.ctaText}>Open Listen Link</Text></Pressable></Shell>;
+  const retry=<Pressable onPress={()=>setReloadKey(key=>key+1)} accessibilityRole="button" accessibilityLabel="Try again to load this episode" style={({pressed})=>[s.retry,pressed&&s.pressed]}><Text style={s.retryText}>Try again</Text></Pressable>;
+  const browse=<Pressable style={s.link} onPress={()=>navigation.navigate('Podcast')} accessibilityRole="button" accessibilityLabel="Go to the podcast list"><Text style={s.linkText}>Browse podcasts</Text></Pressable>;
+
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>PODCAST EPISODE</Text>
+    <Text style={s.title} accessibilityRole="header">{status==='ready'?title:'A calmer way to think about food.'}</Text>
+    <Text style={s.copy}>Episode notes, useful takeaways, related resources, and a link to listen on your preferred podcast platform.</Text>
+    {status==='loading'?<View style={s.loadingRow}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading this episode"/><Text style={s.hint}>Loading this episode…</Text></View>:null}
+    {status==='error'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't load this episode.</Text>
+      <Text style={s.stateCopy}>Please check your connection and try again.</Text>
+      {retry}
+    </View>:null}
+    {status==='not_found'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>This episode isn't available.</Text>
+      <Text style={s.stateCopy}>It may have been removed, or the link may be out of date.</Text>
+      {browse}
+    </View>:null}
+    {status==='missing'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>No episode was selected.</Text>
+      <Text style={s.stateCopy}>Open an episode from Podcast or Search to see its details.</Text>
+      {browse}
+    </View>:null}
+    {status==='ambiguous'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>We couldn't tell which episode you meant.</Text>
+      <Text style={s.stateCopy}>More than one episode matches that link.</Text>
+      {browse}
+    </View>:null}
+    {status==='locked'?<View style={s.stateCard} accessibilityRole="alert">
+      <Text style={s.stateTitle}>This episode is part of True Diet membership.</Text>
+      <Text style={s.stateCopy}>Sign in with an active membership to listen.</Text>
+      <Pressable onPress={()=>navigation.navigate('FreePremium')} accessibilityRole="button" accessibilityLabel="View membership options" style={({pressed})=>[s.cta,pressed&&s.pressed]}><Text style={s.ctaText}>View membership options</Text></Pressable>
+    </View>:null}
+    {status==='ready'?<>
+      {meta?<Text style={s.meta}>{meta}</Text>:null}
+      <View style={s.callout}>
+        <Text style={s.calloutLabel}>EPISODE NOTES</Text>
+        {notes?<Text style={s.calloutText}>{notes}</Text>:<Text style={s.calloutText}>Episode notes aren't available for this episode yet.</Text>}
+      </View>
+      {listenHref?<Pressable style={({pressed})=>[s.cta,pressed&&s.pressed]} onPress={openListen} accessibilityRole="button" accessibilityLabel="Open Listen Link" accessibilityHint="Opens the episode on its podcast platform"><Text style={s.ctaText}>Open Listen Link</Text></Pressable>:<Text style={s.hint}>A listen link isn't available for this episode yet.</Text>}
+    </>:null}
+  </Shell>;
 }
 
 const s=StyleSheet.create({regRemove:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#B91C1C'},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,marginTop:12},loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:20},stateCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,alignItems:'center',marginTop:24},stateTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text,textAlign:'center'},stateCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},stateNote:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.muted,textAlign:'center',marginTop:8},retry:{minHeight:44,justifyContent:'center',paddingHorizontal:16,marginTop:8},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},pressed:{opacity:0.82},error:{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:'#B91C1C',marginTop:16},safe:{flex:1,width:'100%',backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},meta:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:10},list:{marginTop:26,gap:11},row:{minHeight:76,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},rowIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},rowText:{flex:1,marginHorizontal:14},rowTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},rowSub:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3},card:{backgroundColor:colors.surface,borderRadius:20,borderWidth:1,borderColor:colors.border,padding:18,marginBottom:11},cardHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},label:{fontFamily:'Roboto',color:colors.greenInk,fontSize:9,letterSpacing:1.1,fontWeight:'700'},cardTitle:{fontFamily:'Roboto',fontSize:17,lineHeight:24,fontWeight:'700',color:colors.text,marginTop:10},cardSummary:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},read:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:12,fontWeight:'700',marginTop:12},badge:{paddingHorizontal:10,paddingVertical:5,borderRadius:10},badgeLive:{backgroundColor:colors.softOrange},badgeRec:{backgroundColor:colors.softBlue},badgeText:{fontFamily:'Roboto',fontSize:10,letterSpacing:1,fontWeight:'700'},badgeTextLive:{color:colors.orangeInk},badgeTextRec:{color:colors.deepTeal},play:{width:38,height:38,borderRadius:13,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center'},callout:{backgroundColor:colors.softGreen,borderRadius:20,padding:20,marginTop:25},calloutLabel:{fontFamily:'Roboto',color:colors.greenInk,fontSize:10,fontWeight:'700',letterSpacing:1.2},calloutText:{fontFamily:'Roboto',color:colors.text,fontSize:15,lineHeight:23,marginTop:8},section:{marginTop:30},sectionTitle:{fontFamily:'Roboto',fontSize:21,fontWeight:'700',color:colors.text,marginBottom:9},sectionText:{fontFamily:'Roboto',fontSize:15,lineHeight:25,color:colors.textSecondary},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',marginTop:30},doneStyle:{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},searchBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,paddingHorizontal:16,paddingVertical:13},searchText:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flex:1},searchInput:{flex:1,fontSize:14,color:colors.text,fontFamily:'Roboto'},savedBar:{flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:14,paddingHorizontal:14,paddingVertical:12},savedBarText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},savedBarCount:{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginLeft:'auto'},sectionSub:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:4},quickGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},quickItem:{flexBasis:'48%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:92,flexDirection:'column',alignItems:'flex-start'},quickIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},quickBody:{marginTop:10,alignSelf:'stretch'},quickTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},quickSub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},categoryGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},categoryCard:{flexBasis:'100%',flexGrow:0,minWidth:0,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:16,padding:14,minHeight:76,flexDirection:'row',alignItems:'center'},categoryIcon:{width:40,height:40,borderRadius:12,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},categoryTitle:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text},categorySub:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:3},resultCount:{fontFamily:'Roboto',fontSize:13,color:colors.textSecondary,marginTop:14},chipRow:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:14},chip:{borderWidth:1,borderColor:colors.border,borderRadius:999,paddingHorizontal:12,paddingVertical:7,backgroundColor:colors.surface},chipActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},chipText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.textSecondary},chipTextActive:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:'#fff'},disclaimer:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:22}});
