@@ -1,0 +1,42 @@
+/**
+ * Pure plan-pricing display helpers for Screen 30 (Membership Plans).
+ *
+ * No React Native imports, so the logic is unit-testable with `node --test`.
+ * Prices are always the server's values - nothing here computes an amount.
+ */
+export interface PricedPlan {
+  priceCents?: number | null;
+  currency?: string | null;
+  interval?: string | null;
+}
+
+/** Formats the server price in USD, e.g. "$9 USD". A null price stays honest. */
+export function formatPlanPrice(plan: PricedPlan): string {
+  if (plan.priceCents == null) return 'Contact for pricing';
+  const amount = (plan.priceCents / 100).toFixed(2).replace(/\.00$/, '');
+  return `$${amount} ${plan.currency || 'USD'}`;
+}
+
+/**
+ * Describes the billing duration. Prepaid durations are worded as a single
+ * payment so they are never mistaken for a monthly recurring charge.
+ */
+export function planIntervalLabel(interval?: string | null): string {
+  switch ((interval || '').trim().toLowerCase()) {
+    case 'month':
+      return 'Billed every month';
+    case '6 months':
+      return 'One payment covering 6 months';
+    case '12 months':
+      return 'One payment covering 12 months';
+    case '':
+      return '';
+    default:
+      return `Per ${interval}`;
+  }
+}
+
+/** Membership plans are the plans with a billing interval (services are not). */
+export function isMembershipPlan(plan: PricedPlan): boolean {
+  return Boolean((plan.interval || '').trim());
+}

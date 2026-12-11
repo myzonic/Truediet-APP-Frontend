@@ -38,7 +38,8 @@ import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContent, unsaveContent } from '../../lib/content';
-import { loadPlans, loadSubscription, Plan } from '../../lib/subscription';
+import { loadPlans, loadPlan, loadSubscription, Plan } from '../../lib/subscription';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import { deleteAccount, exportAccountData } from '../../lib/account';
 import { updateName } from '../../lib/auth-service';
@@ -814,62 +815,45 @@ export function PrivacyScreen({ navigation }: any) {
   );
 }
 
-function money(plan: Plan) {
-  if (plan.priceCents == null) return 'Contact for pricing';
-  const amount = (plan.priceCents / 100).toFixed(2).replace(/\.00$/, '');
-  return `$${amount}${plan.interval ? ` / ${plan.interval}` : ''}`;
-}
-
 export function PackagesScreen({ navigation }: any) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const r = await loadPlans();
-        if (active && r?.plans?.length) setPlans(r.plans);
-      } catch {
-        if (active) setOffline(true);
-      } finally {
+    setLoading(true);
+    setLoadError('');
+    loadPlans()
+      .then((r) => {
+        // Server catalogue only - never substitute invented plans or prices.
+        if (active) setPlans(Array.isArray(r?.plans) ? r.plans : []);
+      })
+      .catch((e: any) => {
+        if (active) setLoadError(e?.message || 'Could not load membership plans.');
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    })();
+      });
     return () => {
       active = false;
     };
-  }, []);
-  const fallback: Plan[] = [
-    {
-      id: 'foundations',
-      code: 'foundations',
-      name: 'Nutrition Foundations',
-      interval: '',
-      priceCents: null,
-      currency: 'USD',
-      features: ['Education package', 'Core learning hub', 'Selected resources'],
-    },
-    {
-      id: 'one-to-one',
-      code: 'one-to-one',
-      name: 'One-to-One Nutrition Support',
-      interval: '',
-      priceCents: null,
-      currency: 'USD',
-      features: ['Personalized RD guidance', 'Secure messaging', 'Video consultations'],
-    },
-    {
-      id: 'premium',
-      code: 'premium',
-      name: 'True Diet Premium',
-      interval: 'month',
-      priceCents: null,
-      currency: 'USD',
-      features: ['Expanded content', 'Live classes', 'Saved libraries'],
-    },
+  }, [reloadKey]);
+
+  const membershipPlans = plans.filter(isMembershipPlan);
+  const servicePlans = plans.filter((p) => !isMembershipPlan(p));
+  const serviceByCode = (code: string) => servicePlans.find((p) => p.code === code);
+  const openService = (code: string) => {
+    const match = serviceByCode(code);
+    navigation.navigate('PackageDetail', match ? { planId: match.id } : undefined);
+  };
+  // Official Screen 30 service entries (exact copy). True Diet Premium opens the
+  // membership comparison instead of a priced package.
+  const services = [
+    { title: 'Nutrition Foundations', subtitle: 'Education package', onPress: () => openService('foundations') },
+    { title: 'One-to-One Nutrition Support', subtitle: 'Personalized RD guidance', onPress: () => openService('one-to-one') },
+    { title: 'True Diet Premium', subtitle: 'Expanded learning and tools', onPress: () => navigation.navigate('FreePremium') },
   ];
-  const list = plans.length ? plans : fallback;
   return (
     <Page navigation={navigation}>
       <Head
@@ -877,46 +861,144 @@ export function PackagesScreen({ navigation }: any) {
         title="Support that meets you where you are."
         copy="Explore nutrition education, one-to-one support, and flexible ways to work with Maureen."
       />
+
+      <Text style={s.section}>Membership plans</Text>
       {loading ? <Text style={s.hint}>Loading packages…</Text> : null}
-      <View style={s.list}>
-        {list.map((plan) => (
-          <Pressable key={plan.id} style={s.package} onPress={() => navigation.navigate('PackageDetail', { plan })}>
-            <View style={s.packageTop}>
-              <Text style={s.packageName}>{plan.name}</Text>
-              <Pill label={money(plan)} tone="teal" />
-            </View>
-            {plan.features.slice(0, 3).map((f) => (
-              <Text key={f} style={s.packageFeature}>
-                • {f}
-              </Text>
+      {loadError ? (
+        <View style={s.empty}>
+          <Text style={s.emptyTitle}>We couldn't load membership plans.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          <Pressable
+            style={s.ctaGhost}
+            onPress={() => setReloadKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Try again to load membership plans"
+          >
+            <Text style={s.ctaGhostText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!loading && !loadError ? (
+        membershipPlans.length ? (
+          <View style={s.list}>
+            {membershipPlans.map((plan) => (
+              <Pressable
+                key={plan.id}
+                style={s.package}
+                onPress={() => navigation.navigate('PackageDetail', { planId: plan.id })}
+                accessibilityRole="button"
+                accessibilityLabel={`${plan.name}. ${formatPlanPrice(plan)}. ${planIntervalLabel(plan.interval)}`}
+                accessibilityHint="Opens the plan details"
+              >
+                <View style={s.packageTop}>
+                  <Text style={s.packageName}>{plan.name}</Text>
+                  <Pill label={formatPlanPrice(plan)} tone="teal" />
+                </View>
+                <Text style={s.packageFeature}>{planIntervalLabel(plan.interval)}</Text>
+                {plan.features.slice(0, 3).map((f) => (
+                  <Text key={f} style={s.packageFeature}>
+                    • {f}
+                  </Text>
+                ))}
+                <Text style={s.packageLink}>View details →</Text>
+              </Pressable>
             ))}
-            <Text style={s.packageLink}>View details →</Text>
+          </View>
+        ) : (
+          <Text style={s.hint}>Membership plans aren't configured yet. Check back soon.</Text>
+        )
+      ) : null}
+
+      <Text style={s.section}>Services</Text>
+      <View style={s.list}>
+        {services.map((service) => (
+          <Pressable
+            key={service.title}
+            style={s.package}
+            onPress={service.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={`${service.title}. ${service.subtitle}`}
+            accessibilityHint="Opens the service details"
+          >
+            <View style={s.packageTop}>
+              <Text style={s.packageName}>{service.title}</Text>
+              <ChevronRight size={19} color={colors.muted} />
+            </View>
+            <Text style={s.packageFeature}>{service.subtitle}</Text>
           </Pressable>
         ))}
       </View>
-      {offline ? (
-        <Text style={s.hint}>
-          Showing the standard packages. Pricing is confirmed with your dietitian before enrolment.
+
+      <View style={s.notice}>
+        <Info size={18} color={colors.deepTeal} />
+        <Text style={s.noticeText}>
+          Prices are shown in USD from True Diet's official plan list. Payment isn't available in the app yet - your dietitian confirms pricing and enrolment before any charge.
         </Text>
-      ) : null}
+      </View>
     </Page>
   );
 }
 
 export function PackageDetailScreen({ navigation, route }: any) {
-  const plan: Plan | undefined = route?.params?.plan;
-  const name = plan?.name || 'Nutrition support with context.';
+  const params = route?.params || {};
+  const paramPlan: Plan | undefined = params?.plan;
+  const planId: string = typeof params?.planId === 'string' ? params.planId : paramPlan?.id || '';
+  const [plan, setPlan] = useState<Plan | null>(paramPlan && paramPlan.id === planId ? paramPlan : null);
+  const [loading, setLoading] = useState(Boolean(planId));
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  useEffect(() => {
+    if (!planId) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setLoadError('');
+    loadPlan(planId)
+      .then((r) => {
+        if (active) setPlan(r?.plan || null);
+      })
+      .catch((e: any) => {
+        if (active) setLoadError(e?.message || 'Could not load this plan.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [planId, reloadKey]);
   return (
     <Page navigation={navigation}>
       <Head
         eyebrow="SERVICE DETAIL"
-        title={name}
+        title="Nutrition support with context."
         copy="Learn what is included, who this service is for, and how to take the next step."
       />
-      {plan ? (
+      {loading ? <Text style={s.hint}>Loading plan details…</Text> : null}
+      {loadError ? (
+        <View style={s.empty}>
+          <Text style={s.emptyTitle}>We couldn't load this plan.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          <Pressable
+            style={s.ctaGhost}
+            onPress={() => setReloadKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Try again to load this plan"
+          >
+            <Text style={s.ctaGhostText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!loading && !loadError && plan ? (
         <>
           <View style={s.priceCard}>
-            <Text style={s.packagePrice}>{money(plan)}</Text>
+            <Text style={s.packageName}>{plan.name}</Text>
+            <Text style={s.packagePrice}>{formatPlanPrice(plan)}</Text>
+            {planIntervalLabel(plan.interval) ? (
+              <Text style={s.packageFeature}>{planIntervalLabel(plan.interval)}</Text>
+            ) : null}
           </View>
           <Text style={s.section}>What's included</Text>
           <View style={s.list}>
@@ -925,18 +1007,24 @@ export function PackageDetailScreen({ navigation, route }: any) {
             ))}
           </View>
         </>
-      ) : (
-        <Text style={s.hint}>Select a package to see what's included.</Text>
-      )}
-      {plan ? (
-        <Pressable style={s.cta} onPress={() => navigation.navigate('Checkout', { plan })}>
-          <Text style={s.ctaText}>Continue with this plan</Text>
-        </Pressable>
       ) : null}
-      <Pressable style={s.ctaGhost} onPress={() => navigation.navigate('Telehealth')}>
-        <Text style={s.ctaGhostText}>Book a Consultation</Text>
+      {!loading && !loadError && !plan ? (
+        <Text style={s.hint}>Select a package to see what's included.</Text>
+      ) : null}
+      <Pressable
+        style={s.cta}
+        onPress={() => navigation.navigate('Telehealth')}
+        accessibilityRole="button"
+        accessibilityLabel="View Booking Options"
+      >
+        <Text style={s.ctaText}>View Booking Options</Text>
       </Pressable>
-      <Pressable style={s.ctaGhost} onPress={() => navigation.navigate('Subscription')}>
+      <Pressable
+        style={s.ctaGhost}
+        onPress={() => navigation.navigate('Subscription')}
+        accessibilityRole="button"
+        accessibilityLabel="Manage Membership"
+      >
         <Text style={s.ctaGhostText}>Manage Membership</Text>
       </Pressable>
     </Page>

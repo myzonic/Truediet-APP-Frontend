@@ -25,6 +25,10 @@ export async function loadPlans(): Promise<{ plans: Plan[]; paymentsConfigured: 
   return apiFetch('/api/plans', { method: 'GET' });
 }
 
+export async function loadPlan(id: string): Promise<{ plan: Plan; paymentsConfigured: boolean }> {
+  return apiFetch(`/api/plans/${encodeURIComponent(id)}`, { method: 'GET' });
+}
+
 export async function loadSubscription(): Promise<SubscriptionState> {
   return apiFetch('/api/subscription', { method: 'GET' });
 }

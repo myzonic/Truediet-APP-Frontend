@@ -46,7 +46,7 @@ export type MainStackParamList = {
   Podcast: undefined;
   PodcastDetail: { slug?: string; id?: string; title?: string; meta?: string } | undefined;
   Packages: undefined;
-  PackageDetail: { plan?: any } | undefined;
+  PackageDetail: { planId?: string; plan?: any } | undefined;
   FreePremium: undefined;
   SavedContent: undefined;
   Notifications: undefined;
