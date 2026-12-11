@@ -31,6 +31,19 @@ test.describe('Screen 30 membership plans', () => {
     }
   });
 
+  test('service entries are served with no invented price', async ({ request }) => {
+    const { plans: list } = await plans(request);
+    const foundations = list.find((p) => p.name === 'Nutrition Foundations');
+    const oneToOne = list.find((p) => p.name === 'One-to-One Nutrition Support');
+    expect(foundations).toBeTruthy();
+    expect(oneToOne).toBeTruthy();
+    // The official spec gives no service prices: the server must not invent one.
+    expect(foundations!.priceCents).toBeNull();
+    expect(oneToOne!.priceCents).toBeNull();
+    // True Diet Premium is the membership entry point, with three durations.
+    expect(list.filter((p) => p.name === 'True Diet Premium')).toHaveLength(3);
+  });
+
   test('a single plan is readable by id', async ({ request }) => {
     const { plans: list } = await plans(request);
     const monthly = list.find((p) => p.interval === 'month' && p.name === 'True Diet Premium');

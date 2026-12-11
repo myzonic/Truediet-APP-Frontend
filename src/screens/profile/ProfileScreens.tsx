@@ -946,6 +946,7 @@ export function PackageDetailScreen({ navigation, route }: any) {
   const [plan, setPlan] = useState<Plan | null>(paramPlan && paramPlan.id === planId ? paramPlan : null);
   const [loading, setLoading] = useState(Boolean(planId));
   const [loadError, setLoadError] = useState('');
+  const [notFound, setNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     if (!planId) {
@@ -955,12 +956,17 @@ export function PackageDetailScreen({ navigation, route }: any) {
     let active = true;
     setLoading(true);
     setLoadError('');
+    setNotFound(false);
     loadPlan(planId)
       .then((r) => {
         if (active) setPlan(r?.plan || null);
       })
       .catch((e: any) => {
-        if (active) setLoadError(e?.message || 'Could not load this plan.');
+        // A 404 can never succeed on retry, so it gets an unavailable state
+        // instead of a misleading "try again".
+        if (!active) return;
+        if (e?.status === 404) setNotFound(true);
+        else setLoadError(e?.message || 'Could not load this plan.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -991,7 +997,21 @@ export function PackageDetailScreen({ navigation, route }: any) {
           </Pressable>
         </View>
       ) : null}
-      {!loading && !loadError && plan ? (
+      {notFound ? (
+        <View style={s.empty}>
+          <Text style={s.emptyTitle}>This plan isn't available.</Text>
+          <Text style={s.emptyCopy}>It may have been removed or the link may be out of date.</Text>
+          <Pressable
+            style={s.ctaGhost}
+            onPress={() => navigation.navigate('Packages')}
+            accessibilityRole="button"
+            accessibilityLabel="Browse services"
+          >
+            <Text style={s.ctaGhostText}>Browse services</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!loading && !loadError && !notFound && plan ? (
         <>
           <View style={s.priceCard}>
             <Text style={s.packageName}>{plan.name}</Text>
@@ -1008,7 +1028,7 @@ export function PackageDetailScreen({ navigation, route }: any) {
           </View>
         </>
       ) : null}
-      {!loading && !loadError && !plan ? (
+      {!loading && !loadError && !notFound && !plan ? (
         <Text style={s.hint}>Select a package to see what's included.</Text>
       ) : null}
       <Pressable
