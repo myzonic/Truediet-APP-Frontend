@@ -38,6 +38,7 @@ import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContentState, unsaveContent } from '../../lib/content';
+import { validateNutritionProfile } from '../../lib/profileValidation';
 import { loadPlans, loadPlan, loadSubscription, startPortal, Plan } from '../../lib/subscription';
 import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction, describeCurrentTier } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
@@ -183,6 +184,10 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const [errorStatus, setErrorStatus] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [validation, setValidation] = useState<Record<string, string>>({});
   const { columnsFor, gridItemWidth, gutter } = useLayoutMetrics();
   const fieldCols = columnsFor(3, 96);
   const fieldWidth = gridItemWidth(fieldCols);
@@ -192,12 +197,19 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
       : { width: fieldWidth, flex: 0, flexBasis: 'auto', flexGrow: 0, minWidth: 0 };
 
   useEffect(() => {
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     let active = true;
+    setLoading(true);
+    setLoadError('');
     (async () => {
       try {
         const r = await loadProfile();
         const p = r?.profile;
-        if (active && p) {
+        if (!active) return;
+        if (p) {
           if (p.displayName) setDisplayName(p.displayName);
           setGoal(p.goal || '');
           setSex(p.sex || '');
@@ -207,8 +219,12 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
           setAllergies(Array.isArray(p.allergies) ? p.allergies : []);
           setPrefs(Array.isArray(p.dietaryPreferences) ? p.dietaryPreferences : []);
         }
-      } catch {
-        /* offline: fall back to onboarding data already in state */
+        // A re-load (after cancel or retry) always shows the server values
+        // again, never stale local edits.
+        setEditing(false);
+      } catch (e: any) {
+        // Never present the onboarding cache as if the server had answered.
+        if (active) setLoadError(e?.message || 'Could not load your profile.');
       } finally {
         if (active) setLoading(false);
       }
@@ -216,7 +232,7 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id, reloadKey]);
 
   const add = (value: string, list: string[], setList: (x: string[]) => void, clear: () => void) => {
     const t = value.trim();
@@ -228,8 +244,31 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
     clear();
   };
 
+  const clearError = (key: string) =>
+    setValidation((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
+  const cancelEdit = () => {
+    setEditing(false);
+    setValidation({});
+    setStatus('');
+    setErrorStatus('');
+    // Re-sync from the server so discarded edits never linger.
+    setReloadKey((k) => k + 1);
+  };
+
   const save = async () => {
     if (saving) return;
+    const problems = validateNutritionProfile({ displayName, age, height, weight });
+    setValidation(problems);
+    if (Object.keys(problems).length) {
+      // Inline validation only: nothing is written while values are invalid.
+      return;
+    }
     setSaving(true);
     setStatus('');
     setErrorStatus('');
@@ -261,6 +300,7 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
         }
       }
       setStatus('Your profile and nutrition preferences have been saved.');
+      setEditing(false);
     } catch (e: any) {
       setErrorStatus(e?.message || 'Could not save your profile. Please try again.');
     } finally {
@@ -271,22 +311,73 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
   return (
     <Page navigation={navigation}>
       <Head
-        eyebrow="NUTRITION PROFILE & PERSONAL INFO"
+        eyebrow="NUTRITION PROFILE"
         title="Personalization you control."
-        copy="Update your personal details, nutrition goals, dietary preferences, and allergy considerations whenever your needs change."
+        copy="Update goals, dietary preferences, and allergy or intolerance considerations when your needs change."
       />
       {loading ? <Text style={s.hint}>Loading your profile…</Text> : null}
+      {!loading && !user ? (
+        <View style={s.empty}>
+          <Text style={s.emptyTitle}>Sign in to update your nutrition profile.</Text>
+          <Pressable
+            style={s.retryLink}
+            onPress={() => navigation.navigate('Login')}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in"
+          >
+            <Text style={s.ctaGhostText}>Sign In</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {loadError ? (
+        <View style={s.empty} accessibilityRole="alert">
+          <Text style={s.emptyTitle}>We couldn't load your profile.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          <Pressable
+            style={s.retryLink}
+            onPress={() => setReloadKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Try again to load your profile"
+          >
+            <Text style={s.ctaGhostText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
+      {user && !loading && !loadError && !editing ? (
+        <>
+          <Text style={s.section}>Personal Information</Text>
+          <View style={s.fieldBlock}>
+            <Text style={s.label}>Full Name</Text>
+            <Text style={s.valueText}>{displayName || user?.name || 'Not set'}</Text>
+          </View>
+          <Text style={s.section}>Your Nutrition Goals</Text>
+          <Text style={s.valueText}>{goal || 'Not set'}</Text>
+          <Text style={s.section}>Biological Sex</Text>
+          <Text style={s.valueText}>{sex || 'Not set'}</Text>
+          <Text style={s.section}>Age · Height · Weight</Text>
+          <Text style={s.valueText}>
+            {[age ? `${age} years` : '', height, weight].filter(Boolean).join(' · ') || 'Not set'}
+          </Text>
+          <Text style={s.section}>Allergies & Intolerances</Text>
+          <Text style={s.valueText}>{allergies.length ? allergies.join(', ') : 'None added'}</Text>
+          <Text style={s.section}>Dietary Preferences</Text>
+          <Text style={s.valueText}>{prefs.length ? prefs.join(', ') : 'None added'}</Text>
+        </>
+      ) : null}
+      {user && !loading && !loadError && editing ? (<>
       <Text style={s.section}>Personal Information</Text>
       <View style={s.fieldBlock}>
         <Text style={s.label}>Full Name</Text>
         <TextInput
           value={displayName}
-          onChangeText={setDisplayName}
+          onChangeText={(v) => { setDisplayName(v); clearError('displayName'); }}
           placeholder="Your full name"
           placeholderTextColor={colors.muted}
           style={s.input}
+          accessibilityLabel="Full name"
         />
+        {validation.displayName ? <Text style={s.error}>{validation.displayName}</Text> : null}
       </View>
 
       <Text style={s.section}>Your Nutrition Goals</Text>
@@ -308,32 +399,38 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
           <Text style={s.label}>Age</Text>
           <TextInput
             value={age}
-            onChangeText={setAge}
+            onChangeText={(v) => { setAge(v); clearError('age'); }}
             placeholder="e.g. 34"
             placeholderTextColor={colors.muted}
             keyboardType="number-pad"
             style={s.input}
+            accessibilityLabel="Age"
           />
+          {validation.age ? <Text style={s.error}>{validation.age}</Text> : null}
         </View>
         <View style={[s.fieldCol,{ width: fieldWidth, flex: 0, flexBasis: 'auto', flexGrow: 0, minWidth: 0 }]}>
           <Text style={s.label}>Height</Text>
           <TextInput
             value={height}
-            onChangeText={setHeight}
+            onChangeText={(v) => { setHeight(v); clearError('height'); }}
             placeholder="e.g. 168 cm"
             placeholderTextColor={colors.muted}
             style={s.input}
+            accessibilityLabel="Height"
           />
+          {validation.height ? <Text style={s.error}>{validation.height}</Text> : null}
         </View>
         <View style={[s.fieldCol, lastFieldStyle]}>
           <Text style={s.label}>Weight</Text>
           <TextInput
             value={weight}
-            onChangeText={setWeight}
+            onChangeText={(v) => { setWeight(v); clearError('weight'); }}
             placeholder="e.g. 72 kg"
             placeholderTextColor={colors.muted}
             style={s.input}
+            accessibilityLabel="Weight"
           />
+          {validation.weight ? <Text style={s.error}>{validation.weight}</Text> : null}
         </View>
       </View>
 
@@ -347,6 +444,7 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
           placeholderTextColor={colors.muted}
           style={[s.input, s.addInput]}
           onSubmitEditing={() => add(newAllergy, allergies, setAllergies, () => setNewAllergy(''))}
+          accessibilityLabel="New allergy or intolerance"
         />
         <Pressable
           style={s.addBtn}
@@ -368,6 +466,7 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
           placeholderTextColor={colors.muted}
           style={[s.input, s.addInput]}
           onSubmitEditing={() => add(newPref, prefs, setPrefs, () => setNewPref(''))}
+          accessibilityLabel="New dietary preference"
         />
         <Pressable
           style={s.addBtn}
@@ -378,6 +477,7 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
           <Plus size={20} color="#fff" />
         </Pressable>
       </View>
+      </>) : null}
 
       <View style={s.notice}>
         <ShieldCheck size={18} color={colors.deepTeal} />
@@ -389,9 +489,27 @@ export function NutritionProfileSettingsScreen({ navigation }: any) {
       {status ? <Text style={s.saved}>{status}</Text> : null}
       {errorStatus ? <Text style={s.error}>{errorStatus}</Text> : null}
 
-      <Pressable style={[s.cta, saving && s.ctaDisabled]} disabled={saving} onPress={save}>
-        <Text style={s.ctaText}>{saving ? 'Saving…' : 'Save Changes'}</Text>
-      </Pressable>
+      {user && !loading && !loadError ? (
+        <Pressable
+          style={[s.cta, saving && s.ctaDisabled]}
+          disabled={saving}
+          onPress={editing ? save : () => setEditing(true)}
+          accessibilityRole="button"
+          accessibilityLabel={editing ? 'Save Changes' : 'Edit Personalization'}
+        >
+          <Text style={s.ctaText}>{editing ? (saving ? 'Saving…' : 'Save Changes') : 'Edit Personalization'}</Text>
+        </Pressable>
+      ) : null}
+      {editing ? (
+        <Pressable
+          style={s.ctaGhost}
+          onPress={cancelEdit}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel editing"
+        >
+          <Text style={s.ctaGhostText}>Cancel</Text>
+        </Pressable>
+      ) : null}
     </Page>
   );
 }
@@ -1822,6 +1940,7 @@ const s = StyleSheet.create({
   fieldRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.md },
   fieldCol: { flex: 1, minWidth: 96 },
   label: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
+  valueText: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 22, color: colors.text, marginTop: 2 },
   input: {
     minHeight: dimensions.inputHeight,
     paddingVertical: 12,
