@@ -37,7 +37,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadProfile, saveProfile } from '../../lib/profile';
-import { loadSavedContent, unsaveContent } from '../../lib/content';
+import { loadSavedContentState, unsaveContent } from '../../lib/content';
 import { loadPlans, loadPlan, loadSubscription, startPortal, Plan } from '../../lib/subscription';
 import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
@@ -1300,24 +1300,30 @@ export function MaureenProfileScreen({ navigation }: any) {
 export function SavedContentScreen({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
+  const [syncState, setSyncState] = useState<'synced' | 'auth' | 'offline'>('synced');
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [removing, setRemoving] = useState<string[]>([]);
   useEffect(() => {
     let active = true;
-    (async () => {
-      try {
-        const r = await loadSavedContent();
-        if (active) setItems(r);
-      } catch {
-        if (active) setOffline(true);
-      } finally {
+    setLoading(true);
+    setError('');
+    loadSavedContentState()
+      .then((r) => {
+        if (!active) return;
+        setItems(r.items);
+        setSyncState(r.synced ? 'synced' : r.authRequired ? 'auth' : 'offline');
+      })
+      .catch(() => {
+        if (active) setSyncState('offline');
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    })();
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
   const paramsFor = (item: any) => {
     switch (item.route) {
       case 'Article':
@@ -1329,61 +1335,102 @@ export function SavedContentScreen({ navigation }: any) {
       case 'ResourceDetail':
         return { title: item.title, slug: item.slug || item.id };
       case 'WebinarDetail':
-        return { title: item.title };
+        return { slug: item.slug, title: item.title };
       case 'PodcastDetail':
-        return { title: item.title };
+        return { slug: item.slug, title: item.title };
       default:
         return undefined;
     }
   };
   const remove = async (id: string) => {
+    if (removing.includes(id)) return;
+    setRemoving((prev) => [...prev, id]);
+    setError('');
     try {
       await unsaveContent(id);
       setItems((prev) => prev.filter((x) => x.id !== id));
     } catch (e: any) {
       setError(e?.message || 'Could not remove this item from your library.');
+    } finally {
+      setRemoving((prev) => prev.filter((x) => x !== id));
     }
   };
   return (
     <Page navigation={navigation}>
       <Head
-        eyebrow="SAVED RESOURCES"
-        title="Your saved library."
+        eyebrow="SAVED CONTENT"
+        title="Your library."
         copy="Keep recipes, articles, resources, classes, and episodes you want to revisit."
       />
       {loading ? <Text style={s.hint}>Loading your library…</Text> : null}
-      {!loading && items.length === 0 ? (
-        <View style={s.empty}>
-          <FileText size={30} color={colors.muted} />
-          <Text style={s.emptyTitle}>Nothing saved yet</Text>
-          <Text style={s.emptyCopy}>
-            Tap the save action on any article, recipe, or resource and it will appear here.
-          </Text>
-        </View>
-      ) : (
+      {!loading && items.length ? (
         <View style={s.list}>
           {items.map((item) => (
             <View key={item.id} style={s.item}>
               <Pressable
                 style={s.itemCopy}
                 onPress={() => item.route && navigation.navigate(item.route, paramsFor(item))}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.title}`}
+                accessibilityHint="Opens this saved item"
               >
                 <Text style={s.itemTitle}>{item.title}</Text>
                 <Text style={s.itemSub}>{item.subtitle}</Text>
               </Pressable>
               <Pressable
                 onPress={() => remove(item.id)}
-                hitSlop={8}
-                accessibilityLabel={`Remove ${item.title}`}
+                disabled={removing.includes(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${item.title} from your library`}
+                style={s.removeBtn}
               >
                 <Trash2 size={18} color={colors.red} />
               </Pressable>
             </View>
           ))}
         </View>
-      )}
+      ) : null}
+      {!loading && !items.length && syncState === 'synced' ? (
+        <View style={s.empty}>
+          <FileText size={30} color={colors.muted} />
+          <Text style={s.emptyTitle}>No saved content yet</Text>
+          <Text style={s.emptyCopy}>Tap the save action on any article, recipe, or resource.</Text>
+        </View>
+      ) : null}
+      {!loading && syncState !== 'synced' ? (
+        <View style={s.empty} accessibilityRole="alert">
+          <Text style={s.emptyTitle}>
+            {syncState === 'auth' ? 'Sign in to see your saved content.' : "We couldn't sync your saved content."}
+          </Text>
+          <Text style={s.emptyCopy}>
+            {syncState === 'auth'
+              ? 'Your saved library is linked to your account.'
+              : items.length
+                ? 'Showing items saved on this device.'
+                : 'Please check your connection and try again.'}
+          </Text>
+          {syncState === 'auth' ? (
+            <Pressable
+              style={s.retryLink}
+              onPress={() => navigation.navigate('Login')}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+            >
+              <Text style={s.ctaGhostText}>Sign In</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              style={s.retryLink}
+              onPress={() => setReloadKey((k) => k + 1)}
+              accessibilityRole="button"
+              accessibilityLabel="Try again to sync saved content"
+            >
+              <Text style={s.ctaGhostText}>Try again</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
       {error ? <Text style={s.error}>{error}</Text> : null}
-      {offline ? <Text style={s.hint}>Sign in to sync your saved content across devices.</Text> : null}
     </Page>
   );
 }
@@ -1718,6 +1765,8 @@ const s = StyleSheet.create({
   itemCopy: { flex: 1, minWidth: 0 },
   itemTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
   itemSub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
+  removeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  retryLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 4 },
   card: {
     borderWidth: 1,
     borderColor: colors.border,

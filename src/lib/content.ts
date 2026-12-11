@@ -69,19 +69,37 @@ export async function loadContent(type?: string, q?: string): Promise<ContentSum
   return res?.items ?? [];
 }
 
-export async function loadSavedContent(): Promise<ContentSummary[]> {
+export interface SavedLoadState {
+  items: ContentSummary[];
+  /** True when the server answered; false when only local items are shown. */
+  synced: boolean;
+  /** True when the server rejected the request as unauthenticated. */
+  authRequired: boolean;
+}
+
+/**
+ * Reads the local cache merged with the server list, keeping the failure
+ * detail (signed out vs offline) so the screen can show an honest state
+ * instead of a silent empty library.
+ */
+export async function loadSavedContentState(): Promise<SavedLoadState> {
   const local = await readSaved();
   try {
     const res = await apiFetch<{ items: ContentSummary[] }>('/api/saved', { method: 'GET' });
     const merged = new Map<string, ContentSummary>();
     for (const item of res?.items ?? []) merged.set(item.id, item);
     for (const item of local) if (!merged.has(item.id)) merged.set(item.id, item);
-    return Array.from(merged.values()).sort((a, b) =>
+    const items = Array.from(merged.values()).sort((a, b) =>
       String(b.savedAt || b.publishedAt).localeCompare(String(a.savedAt || a.publishedAt))
     );
-  } catch (error) {
-    return local;
+    return { items, synced: true, authRequired: false };
+  } catch (error: any) {
+    return { items: local, synced: false, authRequired: error?.status === 401 };
   }
+}
+
+export async function loadSavedContent(): Promise<ContentSummary[]> {
+  return (await loadSavedContentState()).items;
 }
 
 export async function saveContent(contentId: string, meta?: SaveMeta): Promise<void> {
