@@ -7,7 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test scripts/podcast-qa.test.mjs scripts/plan-pricing.test.mjs"
+    "test": "node --test scripts/podcast-qa.test.mjs scripts/plan-pricing.test.mjs scripts/notification-target.test.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "^4.0.1",

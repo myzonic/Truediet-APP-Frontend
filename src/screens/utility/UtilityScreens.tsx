@@ -7,6 +7,8 @@ import { colors } from '../../theme/colors';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadPlans, loadSubscription, startCheckout, Plan } from '../../lib/subscription';
 import { formatPlanPrice, planIntervalLabel, isMembershipPlan, describeCurrentTier } from '../../lib/planPricing';
+import { loadNotifications, markNotificationRead, markAllNotificationsRead, NotificationItem } from '../../lib/notificationInbox';
+import { parseNotificationDeeplink } from '../../lib/notificationTarget';
 import { useAuth } from '../../context/AuthContext';
 import { cancelAppointment, clearAppointment, listAppointments, loadAppointment } from '../../lib/appointments';
 import { disablePushNotifications, getPermissionState, isPushSupported, readStoredPushToken, requestPushPermissionAndRegister } from '../../lib/notifications';
@@ -40,6 +42,7 @@ export function LegalScreen({navigation}:any){
 }
 
 export function NotificationsScreen({navigation}:any){
+  const { user } = useAuth();
   const [busy,setBusy]=useState(false);
   const [token,setToken]=useState<string|undefined>();
   const [error,setError]=useState('');
@@ -47,6 +50,13 @@ export function NotificationsScreen({navigation}:any){
   const [permission,setPermission]=useState<'granted'|'denied'|'undetermined'>('undetermined');
   const [devices,setDevices]=useState(0);
   const [history,setHistory]=useState<Array<{id:string;title:string;body:string;category:string;createdAt:string}>>([]);
+  // In-app notification inbox (Screen 34).
+  const [items,setItems]=useState<NotificationItem[]>([]);
+  const [unread,setUnread]=useState(0);
+  const [inboxLoading,setInboxLoading]=useState(true);
+  const [inboxError,setInboxError]=useState('');
+  const [inboxReloadKey,setInboxReloadKey]=useState(0);
+  const [markingAll,setMarkingAll]=useState(false);
 
   useEffect(()=>{
     let active=true;
@@ -67,6 +77,18 @@ export function NotificationsScreen({navigation}:any){
     return ()=>{active=false;};
   },[]);
 
+  // Inbox: the server is the only source of the list and unread count.
+  useEffect(()=>{
+    if(!user){setItems([]);setUnread(0);setInboxLoading(false);setInboxError('');return;}
+    let active=true;
+    setInboxLoading(true);setInboxError('');
+    loadNotifications()
+      .then(r=>{if(!active)return;setItems(r.items);setUnread(r.unread);})
+      .catch((e:any)=>{if(active)setInboxError(e?.message||'Could not load your notifications.');})
+      .finally(()=>{if(active)setInboxLoading(false);});
+    return ()=>{active=false;};
+  },[user?.id,inboxReloadKey]);
+
   const enable=async()=>{
     if(busy)return;
     setBusy(true);setError('');setNeedsProject(false);
@@ -84,10 +106,71 @@ export function NotificationsScreen({navigation}:any){
   };
   const disable=async()=>{if(busy)return;setBusy(true);await disablePushNotifications();setToken(undefined);setDevices(0);setError('');setBusy(false);};
   const copy=async()=>{if(!token)return;try{if(Platform.OS==='web'){await (globalThis as any).navigator?.clipboard?.writeText(token);Alert.alert('Push token','Copied to your clipboard.');}else{await Share.share({message:token});}}catch{Alert.alert('Push token',token);}};
+
+  const openNotification=async(item:NotificationItem)=>{
+    if(!item.readAt){
+      try{
+        await markNotificationRead(item.id);
+        setItems(prev=>prev.map(x=>x.id===item.id?{...x,readAt:new Date().toISOString()}:x));
+        setUnread(u=>Math.max(0,u-1));
+      }catch{
+        // Leave it unread locally; opening the target still works.
+      }
+    }
+    // Only whitelisted in-app screens can be opened from a deeplink.
+    const target=parseNotificationDeeplink(item.deeplink);
+    if(target) navigation.navigate(target.screen,target.params);
+  };
+
+  const markAll=async()=>{
+    if(markingAll)return;
+    setMarkingAll(true);
+    try{
+      await markAllNotificationsRead();
+      setUnread(0);
+      setItems(prev=>prev.map(x=>({...x,readAt:x.readAt||new Date().toISOString()})));
+    }catch(e:any){
+      setInboxError(e?.message||'Could not update your notifications.');
+    }finally{
+      setMarkingAll(false);
+    }
+  };
   return <Shell navigation={navigation}>
     <Text style={s.eyebrow}>NOTIFICATIONS</Text>
     <Text style={s.title}>Stay in the loop.</Text>
-    <Text style={s.copy}>Reminders for dietitian messages, appointments, and new education. You choose each category in Settings.</Text>
+    <Text style={s.copy}>Messages, appointments, webinar reminders, and new educational content will appear here.</Text>
+    {user?<>
+      <View style={s.inboxHead}>
+        <Text style={s.sectionLabel}>Your notifications{unread>0?` (${unread} unread)`:''}</Text>
+        {unread>0?<Pressable style={s.markAll} onPress={markAll} disabled={markingAll} accessibilityRole="button" accessibilityLabel={`Mark all ${unread} notifications as read`}><Text style={s.markAllText}>{markingAll?'Updating…':'Mark all read'}</Text></Pressable>:null}
+      </View>
+      {inboxLoading?<Text style={s.priceNote}>Loading notifications…</Text>:null}
+      {inboxError?<View style={s.empty} accessibilityRole="alert">
+        <Text style={s.emptyTitle}>We couldn't load your notifications.</Text>
+        <Text style={s.emptyText}>Please check your connection and try again.</Text>
+        <Pressable style={s.markAll} onPress={()=>setInboxReloadKey(k=>k+1)} accessibilityRole="button" accessibilityLabel="Try again to load notifications"><Text style={s.markAllText}>Try again</Text></Pressable>
+      </View>:null}
+      {!inboxLoading&&!inboxError&&items.length===0?<View style={s.empty}>
+        <Bell size={30} color={colors.muted}/>
+        <Text style={s.emptyTitle}>No new notifications</Text>
+        <Text style={s.emptyText}>You are all caught up.</Text>
+      </View>:null}
+      {items.length?<View style={s.list}>{items.map(n=>
+        <Pressable key={n.id} style={s.infoRow} onPress={()=>openNotification(n)} accessibilityRole="button" accessibilityLabel={`${n.readAt?'':'Unread. '}${n.title}. ${n.body}`} accessibilityHint={parseNotificationDeeplink(n.deeplink)?'Opens the related screen':'Marks this notification as read'}>
+          <View style={s.infoIcon}><Bell size={18} color={n.readAt?colors.muted:colors.deepTeal}/></View>
+          <View style={s.infoCopy}>
+            <Text style={s.infoTitle}>{n.title}</Text>
+            <Text style={s.infoSub}>{n.body}</Text>
+          </View>
+          {n.readAt?null:<View style={s.unreadDot}/>}
+        </Pressable>
+      )}</View>:null}
+    </>:<View style={s.empty}>
+      <Bell size={30} color={colors.muted}/>
+      <Text style={s.emptyTitle}>Sign in to see your notifications</Text>
+      <Text style={s.emptyText}>Messages, appointments, webinar reminders, and new educational content will appear here.</Text>
+      <Pressable style={s.markAll} onPress={()=>navigation.navigate('Login')} accessibilityRole="button" accessibilityLabel="Sign in"><Text style={s.markAllText}>Sign In</Text></Pressable>
+    </View>}
     <View style={s.pushCard}>
       <Text style={s.pushTitle}>{token?'Notifications are on':'Turn on notifications'}</Text>
       <Text style={s.pushCopy}>
@@ -405,4 +488,4 @@ export function AppointmentDetailScreen({navigation,route}:any){
   );
 }
 
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.green,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:22,gap:11},infoRow:{minHeight:72,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},infoIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},infoCopy:{flex:1,marginLeft:14},infoTitle:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},infoSub:{fontFamily:'Roboto',fontSize:12,lineHeight:17,color:colors.textSecondary,marginTop:3},faq:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:16},faqHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},faqQ:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flex:1,paddingRight:12},faqA:{fontFamily:'Roboto',fontSize:13,lineHeight:21,color:colors.textSecondary,marginTop:11},banner:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.softOrange,borderRadius:18,padding:16,marginTop:22},bannerText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.text,flex:1},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:26,marginTop:22},emptyIcon:{width:60,height:60,borderRadius:20,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:14},emptyTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text},emptyText:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:8,textAlign:'center'},tier:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},tierPremium:{borderColor:colors.green,backgroundColor:colors.softGreen},tierHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},tierName:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text},feature:{fontFamily:'Roboto',fontSize:14,lineHeight:24,color:colors.text},priceNote:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:12},summary:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,paddingHorizontal:18,marginTop:24},summaryRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:58,borderBottomWidth:1,borderBottomColor:colors.border},summaryLast:{borderBottomWidth:0},summaryLabel:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flexShrink:1,paddingRight:12},summaryValue:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flexShrink:1,textAlign:'right'},secure:{flexDirection:'row',alignItems:'center',gap:10,marginTop:18},secureText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,flex:1},confirmIcon:{width:72,height:72,borderRadius:24,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:20},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,flexDirection:'row',alignItems:'center',justifyContent:'center',marginTop:28},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',marginLeft:8,flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},note:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:18,textAlign:'center'},pushCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},pushTitle:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text},pushCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},token:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.deepTeal,backgroundColor:colors.softBlue,borderRadius:12,padding:12,marginTop:14},pushError:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:'#B91C1C',marginTop:10},pushHint:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:10},pushBtns:{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14},secondary:{flex:1,minWidth:120,minHeight:46,paddingVertical:10,paddingHorizontal:8,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},secondaryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal,flexShrink:1,textAlign:'center'},sectionLabel:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text,marginTop:28},ctaOff:{opacity:0.45}});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.green,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:22,gap:11},infoRow:{minHeight:72,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},infoIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},infoCopy:{flex:1,marginLeft:14},infoTitle:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},infoSub:{fontFamily:'Roboto',fontSize:12,lineHeight:17,color:colors.textSecondary,marginTop:3},faq:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:16},faqHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},faqQ:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flex:1,paddingRight:12},faqA:{fontFamily:'Roboto',fontSize:13,lineHeight:21,color:colors.textSecondary,marginTop:11},banner:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.softOrange,borderRadius:18,padding:16,marginTop:22},bannerText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.text,flex:1},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:26,marginTop:22},emptyIcon:{width:60,height:60,borderRadius:20,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:14},emptyTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text},emptyText:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:8,textAlign:'center'},tier:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},tierPremium:{borderColor:colors.green,backgroundColor:colors.softGreen},tierHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},tierName:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text},feature:{fontFamily:'Roboto',fontSize:14,lineHeight:24,color:colors.text},priceNote:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:12},inboxHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:28,gap:10},markAll:{minHeight:44,justifyContent:'center'},markAllText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal},unreadDot:{width:8,height:8,borderRadius:4,backgroundColor:colors.green,marginLeft:8},summary:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,paddingHorizontal:18,marginTop:24},summaryRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:58,borderBottomWidth:1,borderBottomColor:colors.border},summaryLast:{borderBottomWidth:0},summaryLabel:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flexShrink:1,paddingRight:12},summaryValue:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flexShrink:1,textAlign:'right'},secure:{flexDirection:'row',alignItems:'center',gap:10,marginTop:18},secureText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,flex:1},confirmIcon:{width:72,height:72,borderRadius:24,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:20},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,flexDirection:'row',alignItems:'center',justifyContent:'center',marginTop:28},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',marginLeft:8,flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},note:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:18,textAlign:'center'},pushCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},pushTitle:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text},pushCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},token:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.deepTeal,backgroundColor:colors.softBlue,borderRadius:12,padding:12,marginTop:14},pushError:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:'#B91C1C',marginTop:10},pushHint:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:10},pushBtns:{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14},secondary:{flex:1,minWidth:120,minHeight:46,paddingVertical:10,paddingHorizontal:8,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},secondaryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal,flexShrink:1,textAlign:'center'},sectionLabel:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text,marginTop:28},ctaOff:{opacity:0.45}});
