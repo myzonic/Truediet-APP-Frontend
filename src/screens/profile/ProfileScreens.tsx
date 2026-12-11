@@ -598,42 +598,64 @@ export function SettingsScreen({ navigation, route }: any) {
     }
   };
 
+  const [prefLoading, setPrefLoading] = useState(true);
+  const [prefLoadError, setPrefLoadError] = useState('');
+  const [prefReloadKey, setPrefReloadKey] = useState(0);
   useEffect(() => {
+    if (!user) {
+      setPrefLoading(false);
+      return;
+    }
     let active = true;
+    setPrefLoading(true);
+    setPrefLoadError('');
     (async () => {
       try {
         const p = await loadPreferences();
         if (!active) return;
         setNotif({ ...DEFAULT_NOTIF, ...p.notifications });
         setAccess({ ...DEFAULT_ACCESS, ...p.accessibility });
-      } catch {
-        /* offline: keep defaults */
+      } catch (e: any) {
+        // Never present the defaults as if they were the saved settings.
+        if (active) setPrefLoadError(e?.message || 'Could not load your settings.');
+      } finally {
+        if (active) setPrefLoading(false);
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id, prefReloadKey]);
 
-  const persist = async (nextNotif: Record<string, boolean>, nextAccess: Record<string, boolean>) => {
+  const persist = async (
+    apply: (updater: (current: Record<string, boolean>) => Record<string, boolean>) => void,
+    key: string,
+    prevValue: boolean,
+    nextNotif: Record<string, boolean>,
+    nextAccess: Record<string, boolean>
+  ) => {
     try {
       await savePreferences({ notifications: nextNotif, accessibility: nextAccess });
       setNoteError(false);
       setNote('Preferences saved.');
     } catch (e: any) {
+      // Optimistic toggle failed: roll back only this setting and say so.
+      apply((current) => ({ ...current, [key]: prevValue }));
       setNoteError(true);
       setNote(e?.message || 'Could not save your preferences. Please try again.');
     }
   };
   const setN = (k: string) => (v: boolean) => {
+    const prevValue = Boolean(notif[k]);
     const next = { ...notif, [k]: v };
     setNotif(next);
-    persist(next, access);
+    persist(setNotif, k, prevValue, next, access);
   };
   const setA = (k: string) => (v: boolean) => {
+    const prevValue = Boolean(access[k]);
     const next = { ...access, [k]: v };
     setAccess(next);
-    persist(notif, next);
+    persist(setAccess, k, prevValue, notif, next);
   };
 
   const signOut = () => {
@@ -653,9 +675,9 @@ export function SettingsScreen({ navigation, route }: any) {
   return (
     <Page navigation={navigation}>
       <Head
-        eyebrow="ACCOUNT SETTINGS"
+        eyebrow="SETTINGS"
         title="Make True Diet work for you."
-        copy="Manage notification preferences, accessibility options, password, and account settings."
+        copy="Manage notification preferences, accessibility options, and account settings."
       />
 
       <Text style={s.section}>Account</Text>
@@ -682,11 +704,14 @@ export function SettingsScreen({ navigation, route }: any) {
               placeholder="Your full name"
               placeholderTextColor={colors.muted}
               style={s.input}
+              accessibilityLabel="Full name"
             />
             <Pressable
               style={[s.cta, (nameBusy || newName.trim().length < 2) && s.ctaDisabled]}
               disabled={nameBusy || newName.trim().length < 2}
               onPress={saveDisplayName}
+              accessibilityRole="button"
+              accessibilityLabel="Save Name"
             >
               <Text style={s.ctaText}>{nameBusy ? 'Saving…' : 'Save Name'}</Text>
             </Pressable>
@@ -716,6 +741,7 @@ export function SettingsScreen({ navigation, route }: any) {
               placeholder="Current password"
               placeholderTextColor={colors.muted}
               style={s.input}
+              accessibilityLabel="Current password"
             />
             <Text style={s.label}>New password (minimum 8 characters)</Text>
             <TextInput
@@ -726,6 +752,7 @@ export function SettingsScreen({ navigation, route }: any) {
               placeholder="New password"
               placeholderTextColor={colors.muted}
               style={s.input}
+              accessibilityLabel="New password"
             />
             <Text style={s.label}>Confirm new password</Text>
             <TextInput
@@ -736,12 +763,15 @@ export function SettingsScreen({ navigation, route }: any) {
               placeholder="Repeat new password"
               placeholderTextColor={colors.muted}
               style={s.input}
+              accessibilityLabel="Confirm new password"
             />
             {pwError ? <Text style={s.error}>{pwError}</Text> : null}
             <Pressable
               style={[s.cta, (pwBusy || !currentPw || !newPw) && s.ctaDisabled]}
               disabled={pwBusy || !currentPw || !newPw}
               onPress={changePassword}
+              accessibilityRole="button"
+              accessibilityLabel="Update Password"
             >
               <Text style={s.ctaText}>{pwBusy ? 'Updating…' : 'Update Password'}</Text>
             </Pressable>
@@ -751,38 +781,55 @@ export function SettingsScreen({ navigation, route }: any) {
       </View>
 
       <Text style={s.section}>Notifications</Text>
-      <View style={s.card}>
-        <Toggle label="Push notifications" subtitle="Allow True Diet to send alerts" value={!!notif.push} onChange={setN('push')} />
-        <Toggle label="Messages" subtitle="Replies from your dietitian" value={!!notif.messages} onChange={setN('messages')} />
-        <Toggle label="Appointments" subtitle="Visit reminders and confirmations" value={!!notif.appointments} onChange={setN('appointments')} />
-        <Toggle label="Webinars & classes" subtitle="Live sessions you register for" value={!!notif.webinars} onChange={setN('webinars')} />
-        <Toggle label="New content" subtitle="Fresh articles and resources" value={!!notif.content} onChange={setN('content')} />
-        <Toggle label="Recipes & podcast" subtitle="New recipes and episodes" value={!!notif.media} onChange={setN('media')} />
-        <Toggle label="Tracking reminders" subtitle="Optional nudges to log meals" value={!!notif.tracking} onChange={setN('tracking')} />
-        <Toggle label="Account & security" subtitle="Always on for account protection" value onChange={() => undefined} />
-      </View>
+      {prefLoading ? <Text style={s.hint}>Loading your settings…</Text> : null}
+      {prefLoadError ? (
+        <View style={s.empty} accessibilityRole="alert">
+          <Text style={s.emptyTitle}>We couldn't load your settings.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          <Pressable
+            style={s.retryLink}
+            onPress={() => setPrefReloadKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Try again to load your settings"
+          >
+            <Text style={s.ctaGhostText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!user ? <Text style={s.hint}>Sign in to manage notification and accessibility preferences.</Text> : null}
+      {user && !prefLoading && !prefLoadError ? (
+        <>
+          <View style={s.card}>
+            <Toggle label="Push notifications" subtitle="Allow True Diet to send alerts" value={!!notif.push} onChange={setN('push')} />
+            <Toggle label="Messages" subtitle="Replies from your dietitian" value={!!notif.messages} onChange={setN('messages')} />
+            <Toggle label="Appointments" subtitle="Visit reminders and confirmations" value={!!notif.appointments} onChange={setN('appointments')} />
+            <Toggle label="Webinars & classes" subtitle="Live sessions you register for" value={!!notif.webinars} onChange={setN('webinars')} />
+            <Toggle label="New content" subtitle="Fresh articles and resources" value={!!notif.content} onChange={setN('content')} />
+            <Toggle label="Recipes & podcast" subtitle="New recipes and episodes" value={!!notif.media} onChange={setN('media')} />
+            <Toggle label="Tracking reminders" subtitle="Optional nudges to log meals" value={!!notif.tracking} onChange={setN('tracking')} />
+            <Toggle label="Account & security" subtitle="Always on for account protection" value onChange={() => undefined} />
+          </View>
 
+          <Text style={s.section}>Accessibility</Text>
+          <View style={s.card}>
+            <Toggle label="Larger text" subtitle="Increase base text size" value={!!access.largerText} onChange={setA('largerText')} />
+            <Toggle label="Reduce motion" subtitle="Minimize animations" value={!!access.reduceMotion} onChange={setA('reduceMotion')} />
+          </View>
+        </>
+      ) : null}
+      {note ? <Text style={noteError ? s.error : s.saved}>{note}</Text> : null}
+
+      <Text style={s.section}>Preferences & Support</Text>
       <View style={s.list}>
         <Row
           icon={Bell}
-          title="Device notifications"
-          subtitle="Permission and registered devices"
+          title="Notification preferences"
+          subtitle="Choose what you want to hear about"
           onPress={() => navigation.navigate('Notifications')}
         />
-      </View>
-
-      <Text style={s.section}>Accessibility</Text>
-      <View style={s.card}>
-        <Toggle label="Larger text" subtitle="Increase base text size" value={!!access.largerText} onChange={setA('largerText')} />
-        <Toggle label="Reduce motion" subtitle="Minimize animations" value={!!access.reduceMotion} onChange={setA('reduceMotion')} />
-      </View>
-      {note ? <Text style={noteError ? s.error : s.saved}>{note}</Text> : null}
-
-      <Text style={s.section}>Privacy & Support</Text>
-      <View style={s.list}>
         <Row icon={ShieldCheck} title="Privacy & Security" subtitle="Consent, data export, and account deletion" onPress={() => navigation.navigate('Privacy')} />
-        <Row icon={CircleHelp} title="Help & Support" subtitle="FAQs and contact True Diet" onPress={() => navigation.navigate('Support')} />
-        <Row icon={FileText} title="Terms & Privacy Policy" subtitle="Legal information and disclaimers" onPress={() => navigation.navigate('Legal')} />
+        <Row icon={CircleHelp} title="Help & Support" subtitle="Contact True Diet" onPress={() => navigation.navigate('Support')} />
+        <Row icon={FileText} title="Legal" subtitle="Terms, Privacy Policy, and Disclaimers" onPress={() => navigation.navigate('Legal')} />
         {user ? <Row icon={LogOut} title="Sign Out" onPress={signOut} danger /> : null}
       </View>
     </Page>
