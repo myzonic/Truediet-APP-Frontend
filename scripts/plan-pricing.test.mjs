@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPlanPrice, planIntervalLabel, isMembershipPlan } from '../src/lib/planPricing.ts';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, describeCurrentTier } from '../src/lib/planPricing.ts';
 
 test('formatPlanPrice shows the exact official USD prices', () => {
   assert.equal(formatPlanPrice({ priceCents: 900, currency: 'USD' }), '$9 USD');
@@ -34,4 +34,13 @@ test('isMembershipPlan separates priced plans from services', () => {
   assert.equal(isMembershipPlan({ interval: '6 months' }), true);
   assert.equal(isMembershipPlan({ interval: '' }), false);
   assert.equal(isMembershipPlan({}), false);
+});
+
+test('describeCurrentTier reflects the server subscription state', () => {
+  assert.equal(describeCurrentTier({ status: 'active' }, []), 'Premium');
+  assert.equal(describeCurrentTier({ status: 'trialing' }, []), 'Premium');
+  assert.equal(describeCurrentTier({ status: 'free' }, []), 'Free');
+  assert.equal(describeCurrentTier(null, []), 'Free');
+  assert.equal(describeCurrentTier({ status: 'canceled' }, ['premium_content']), 'Premium');
+  assert.equal(describeCurrentTier({ status: 'past_due' }, []), 'Free');
 });

@@ -5,7 +5,9 @@ import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { ArrowLeft, Bell, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, Clock3, CreditCard, LockKeyhole, MessageSquare, Phone, ShieldCheck, Sparkles, Star, Video } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { useLayoutMetrics } from '../../theme/responsive';
-import { loadPlans, startCheckout } from '../../lib/subscription';
+import { loadPlans, loadSubscription, startCheckout, Plan } from '../../lib/subscription';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, describeCurrentTier } from '../../lib/planPricing';
+import { useAuth } from '../../context/AuthContext';
 import { cancelAppointment, clearAppointment, listAppointments, loadAppointment } from '../../lib/appointments';
 import { disablePushNotifications, getPermissionState, isPushSupported, readStoredPushToken, requestPushPermissionAndRegister } from '../../lib/notifications';
 import { apiFetch } from '../../lib/api-client';
@@ -109,24 +111,80 @@ const freeFeatures=['Learning hub and topics','Selected resources and articles',
 const premiumFeatures=['Everything in Free','Expanded article and resource library','Live and recorded classes','Podcast episodes and notes','Saved-content library'];
 
 export function FreePremiumScreen({navigation}:any){
-  const [premiumPrice,setPremiumPrice]=useState<string|null>(null);
+  const { user } = useAuth();
+  const [plans,setPlans]=useState<Plan[]>([]);
+  const [paymentsConfigured,setPaymentsConfigured]=useState(false);
+  const [currentTier,setCurrentTier]=useState<'Free'|'Premium'>('Free');
+  const [loading,setLoading]=useState(true);
+  const [loadError,setLoadError]=useState('');
+  const [reloadKey,setReloadKey]=useState(0);
   useEffect(()=>{
     let active=true;
-    // Show the real Premium price when the backend has one configured; until
-    // then keep the honest "shown at checkout" note rather than inventing one.
-    loadPlans()
-      .then(r=>{
+    setLoading(true);setLoadError('');
+    (async()=>{
+      try{
+        const r=await loadPlans();
         if(!active)return;
-        const premium=r?.plans?.find(p=>p.code==='premium')||r?.plans?.[r.plans.length-1];
-        if(premium&&premium.priceCents!=null){
-          const amount=(premium.priceCents/100).toFixed(2).replace(/\.00$/,'');
-          setPremiumPrice(`$${amount}${premium.interval?` / ${premium.interval}`:''}`);
+        setPlans(Array.isArray(r?.plans)?r.plans:[]);
+        setPaymentsConfigured(Boolean(r?.paymentsConfigured));
+        if(user){
+          // Current tier is a server fact, never inferred from local state.
+          const sub=await loadSubscription();
+          if(active)setCurrentTier(describeCurrentTier(sub?.subscription,sub?.entitlements));
         }
-      })
-      .catch(()=>undefined);
+      }catch(e:any){
+        if(active)setLoadError(e?.message||'Could not load membership options.');
+      }finally{
+        if(active)setLoading(false);
+      }
+    })();
     return ()=>{active=false;};
-  },[]);
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>MEMBERSHIP</Text><Text style={s.title}>Choose your level of support.</Text><Text style={s.copy}>Start with trusted education for free, then upgrade when you want expanded tools and experiences.</Text><View style={s.tier}><View style={s.tierHead}><Text style={s.tierName}>Free</Text><Star size={18} color={colors.muted}/></View>{freeFeatures.map(f=><Text key={f} style={s.feature}>• {f}</Text>)}</View><View style={[s.tier,s.tierPremium]}><View style={s.tierHead}><Text style={s.tierName}>Premium</Text><Sparkles size={18} color={colors.green}/></View>{premiumFeatures.map(f=><Text key={f} style={s.feature}>• {f}</Text>)}<Text style={s.priceNote}>{premiumPrice?`Premium is ${premiumPrice}.`:'Premium pricing is shown at checkout.'}</Text></View><Pressable style={s.cta} onPress={()=>navigation.navigate('Packages')}><Text style={s.ctaText}>Explore Membership Options</Text></Pressable></Shell>;
+  },[user?.id,reloadKey]);
+
+  const premiumPlans=plans
+    .filter(isMembershipPlan)
+    .sort((a,b)=>(a.priceCents??Number.MAX_SAFE_INTEGER)-(b.priceCents??Number.MAX_SAFE_INTEGER));
+  const monthlyPlan=premiumPlans.find(p=>p.interval==='month');
+
+  const explore=()=>{
+    // Logged-out members go to sign in first (official acceptance test).
+    if(!user){navigation.navigate('Login');return;}
+    // Official destination is Checkout. Payment itself stays provider-gated on
+    // the server, so no purchase can be implied or completed here.
+    navigation.navigate('Checkout',monthlyPlan?{plan:monthlyPlan}:undefined);
+  };
+
+  return <Shell navigation={navigation}>
+    <Text style={s.eyebrow}>MEMBERSHIP</Text>
+    <Text style={s.title} accessibilityRole="header">Choose your level of support.</Text>
+    <Text style={s.copy}>Start with trusted education for free, then upgrade when you want expanded tools and experiences.</Text>
+    {loading?<View style={[s.tier,{alignItems:'center'}]}><ActivityIndicator color={colors.deepTeal} accessibilityLabel="Loading membership options"/><Text style={s.priceNote}>Loading membership options…</Text></View>:null}
+    {loadError?<View style={s.empty} accessibilityRole="alert">
+      <Text style={s.emptyTitle}>We couldn't load membership options.</Text>
+      <Text style={s.emptyText}>Please check your connection and try again.</Text>
+      <Pressable style={s.link} onPress={()=>setReloadKey(k=>k+1)} accessibilityRole="button" accessibilityLabel="Try again to load membership options"><Text style={s.linkText}>Try again</Text></Pressable>
+    </View>:null}
+    {!loading&&!loadError?<>
+      <Text style={s.priceNote}>{user?`You're currently on the ${currentTier} plan.`:'Sign in to see your current plan.'}</Text>
+      <View style={s.tier}>
+        <View style={s.tierHead}><Text style={s.tierName}>Free</Text><Star size={18} color={colors.muted}/></View>
+        <Text style={s.feature}>Learning hub, selected resources, basic tracking</Text>
+        {freeFeatures.map(f=><Text key={f} style={s.feature}>• {f}</Text>)}
+      </View>
+      <View style={[s.tier,s.tierPremium]}>
+        <View style={s.tierHead}><Text style={s.tierName}>Premium</Text><Sparkles size={18} color={colors.green}/></View>
+        <Text style={s.feature}>Expanded content, classes, saved libraries, and more</Text>
+        {premiumFeatures.map(f=><Text key={f} style={s.feature}>• {f}</Text>)}
+        {premiumPlans.length
+          ? premiumPlans.map(p=><Text key={p.id} style={s.feature}>• {formatPlanPrice(p)} - {planIntervalLabel(p.interval)}</Text>)
+          : <Text style={s.priceNote}>Premium pricing is shown at checkout.</Text>}
+      </View>
+      {!paymentsConfigured?<Text style={s.note}>Online payment isn't available yet. Your dietitian confirms pricing and enrolment before any charge.</Text>:null}
+      <Pressable style={s.cta} onPress={explore} accessibilityRole="button" accessibilityLabel={user?'Explore Membership':'Sign in to explore membership'} accessibilityHint={user?'Opens checkout':'Opens the sign-in screen'}>
+        <Text style={s.ctaText}>Explore Membership</Text>
+      </Pressable>
+    </>:null}
+  </Shell>;
 }
 
 export function CheckoutScreen({navigation,route}:any){

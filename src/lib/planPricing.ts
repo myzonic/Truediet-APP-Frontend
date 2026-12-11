@@ -40,3 +40,18 @@ export function planIntervalLabel(interval?: string | null): string {
 export function isMembershipPlan(plan: PricedPlan): boolean {
   return Boolean((plan.interval || '').trim());
 }
+
+/**
+ * Maps the server subscription state to the tier shown on the membership
+ * screen. Entitlements are the authoritative access signal; an active or
+ * trialing subscription also counts.
+ */
+export function describeCurrentTier(
+  subscription?: { status?: string | null } | null,
+  entitlements?: string[] | null
+): 'Free' | 'Premium' {
+  const status = (subscription?.status || 'free').toLowerCase();
+  if (status === 'active' || status === 'trialing') return 'Premium';
+  if ((entitlements || []).includes('premium_content')) return 'Premium';
+  return 'Free';
+}
