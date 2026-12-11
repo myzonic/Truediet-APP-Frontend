@@ -122,7 +122,12 @@ function Row({
   );
   if (!onPress) return <View style={s.item}>{body}</View>;
   return (
-    <Pressable style={s.item} onPress={onPress}>
+    <Pressable
+      style={s.item}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+    >
       {body}
     </Pressable>
   );
@@ -838,42 +843,63 @@ export function SettingsScreen({ navigation, route }: any) {
 
 const DEFAULT_CONSENT: Record<string, boolean> = { personalization: true, analytics: false };
 export function PrivacyScreen({ navigation }: any) {
-  const { signOutUser } = useAuth();
+  const { user, signOutUser } = useAuth();
   const [consent, setConsent] = useState<Record<string, boolean>>(DEFAULT_CONSENT);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   // Failure messages must not render with the green "saved" styling.
   const [noteError, setNoteError] = useState(false);
+  const [consentLoading, setConsentLoading] = useState(true);
+  const [consentLoadError, setConsentLoadError] = useState('');
+  const [consentReloadKey, setConsentReloadKey] = useState(0);
+  // Account deletion is a two-step, re-authenticated action.
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
+    if (!user) {
+      setConsentLoading(false);
+      return;
+    }
     let active = true;
+    setConsentLoading(true);
+    setConsentLoadError('');
     (async () => {
       try {
         const p = await loadPreferences();
         if (active) setConsent({ ...DEFAULT_CONSENT, ...p.consents });
-      } catch {
-        /* offline: keep defaults */
+      } catch (e: any) {
+        // Never present the defaults as if they were the saved choices.
+        if (active) setConsentLoadError(e?.message || 'Could not load your consent choices.');
+      } finally {
+        if (active) setConsentLoading(false);
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id, consentReloadKey]);
 
-  const persist = async (next: Record<string, boolean>) => {
+  const persist = async (key: string, prevValue: boolean, next: Record<string, boolean>) => {
     try {
       await savePreferences({ consents: next });
       setNoteError(false);
       setNote('Consent preferences updated.');
     } catch (e: any) {
+      // Roll back the optimistic toggle and report the real failure.
+      setConsent((current) => ({ ...current, [key]: prevValue }));
       setNoteError(true);
       setNote(e?.message || 'Could not save your consent preferences. Please try again.');
     }
   };
   const setC = (k: string) => (v: boolean) => {
+    const prevValue = Boolean(consent[k]);
     const next = { ...consent, [k]: v };
     setConsent(next);
-    persist(next);
+    persist(k, prevValue, next);
   };
 
   const exportData = async () => {
@@ -906,51 +932,62 @@ export function PrivacyScreen({ navigation }: any) {
     }
   };
 
-  const deleteAccountConfirm = () =>
-    Alert.alert(
-      'Delete my account',
-      'This permanently removes your account and all personal data. This cannot be undone.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteAccount();
-              await signOutUser();
-              navigation.getParent('Root')?.replace('Onboarding');
-            } catch (e: any) {
-              Alert.alert('Could not delete', e?.message || 'Please try again.');
-            }
-          },
-        },
-      ]
-    );
+  const confirmDeleteAccount = async () => {
+    if (deleting || confirmText !== 'DELETE') return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteAccount({ confirm: confirmText, password: deletePassword || undefined });
+      await signOutUser();
+      navigation.getParent('Root')?.replace('Onboarding');
+    } catch (e: any) {
+      setDeleteError(e?.message || 'Could not delete your account. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Page navigation={navigation}>
       <Head
-        eyebrow="PRIVACY & SECURITY"
+        eyebrow="PRIVACY & DATA"
         title="Your data, your control."
-        copy="Review consent choices, export a copy of your account data, or permanently delete your account."
+        copy="Review consent choices, request your data, and manage account deletion. Health-related data should only be processed through approved secure services."
       />
 
       <Text style={s.section}>Consent</Text>
-      <View style={s.card}>
-        <Toggle
-          label="Personalized recommendations"
-          subtitle="Use my profile to tailor education"
-          value={!!consent.personalization}
-          onChange={setC('personalization')}
-        />
-        <Toggle
-          label="Anonymous analytics"
-          subtitle="Help improve True Diet"
-          value={!!consent.analytics}
-          onChange={setC('analytics')}
-        />
-      </View>
+      {consentLoading ? <Text style={s.hint}>Loading your consent choices…</Text> : null}
+      {consentLoadError ? (
+        <View style={s.empty} accessibilityRole="alert">
+          <Text style={s.emptyTitle}>We couldn't load your consent choices.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          <Pressable
+            style={s.retryLink}
+            onPress={() => setConsentReloadKey((k) => k + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Try again to load consent choices"
+          >
+            <Text style={s.ctaGhostText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {!user ? <Text style={s.hint}>Sign in to review or change your consent choices.</Text> : null}
+      {user && !consentLoading && !consentLoadError ? (
+        <View style={s.card}>
+          <Toggle
+            label="Personalized recommendations"
+            subtitle="Use my profile to tailor education"
+            value={!!consent.personalization}
+            onChange={setC('personalization')}
+          />
+          <Toggle
+            label="Anonymous analytics"
+            subtitle="Help improve True Diet"
+            value={!!consent.analytics}
+            onChange={setC('analytics')}
+          />
+        </View>
+      ) : null}
       {note ? <Text style={noteError ? s.error : s.saved}>{note}</Text> : null}
 
       <Text style={s.section}>Your Data & Account</Text>
@@ -958,16 +995,70 @@ export function PrivacyScreen({ navigation }: any) {
         <Row
           icon={Download}
           title={busy ? 'Preparing export…' : 'Export my data'}
-          subtitle="Download a JSON copy of your profile, logs, and saved items"
+          subtitle="Download a JSON copy of your account data"
           onPress={exportData}
         />
         <Row
           icon={Trash2}
           title="Delete my account"
-          subtitle="Permanently remove your account and all associated data"
-          onPress={deleteAccountConfirm}
+          subtitle="Requires identity verification and a backend workflow"
+          onPress={() => {
+            setDeleteOpen(true);
+            setDeleteError('');
+          }}
           danger
         />
+        {deleteOpen ? (
+          <View style={s.pwPanel}>
+            <Text style={s.label}>
+              This permanently removes your account and all personal data. It cannot be undone.
+            </Text>
+            <Text style={s.label}>Type DELETE to confirm</Text>
+            <TextInput
+              value={confirmText}
+              onChangeText={setConfirmText}
+              autoCapitalize="characters"
+              placeholder="DELETE"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+              accessibilityLabel="Type DELETE to confirm account deletion"
+            />
+            <Text style={s.label}>Current password (required for password accounts)</Text>
+            <TextInput
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              secureTextEntry
+              autoCapitalize="none"
+              placeholder="Current password"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+              accessibilityLabel="Current password for account deletion"
+            />
+            {deleteError ? <Text style={s.error}>{deleteError}</Text> : null}
+            <Pressable
+              style={[s.cta, { backgroundColor: colors.red }, (deleting || confirmText !== 'DELETE') && s.ctaDisabled]}
+              disabled={deleting || confirmText !== 'DELETE'}
+              onPress={confirmDeleteAccount}
+              accessibilityRole="button"
+              accessibilityLabel="Permanently delete my account"
+            >
+              <Text style={s.ctaText}>{deleting ? 'Deleting…' : 'Delete Account Permanently'}</Text>
+            </Pressable>
+            <Pressable
+              style={s.ctaGhost}
+              onPress={() => {
+                setDeleteOpen(false);
+                setConfirmText('');
+                setDeletePassword('');
+                setDeleteError('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel account deletion"
+            >
+              <Text style={s.ctaGhostText}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <View style={s.notice}>
@@ -1672,27 +1763,9 @@ export function ProfileHubScreen({ navigation }: any) {
       },
     ]);
 
-  const deleteAccountConfirm = () =>
-    Alert.alert(
-      'Delete Account',
-      'This permanently deletes your True Diet account and all saved records. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteAccount();
-              await signOutUser();
-              navigation.getParent('Root')?.replace('Onboarding');
-            } catch (e: any) {
-              Alert.alert('Could not delete account', e?.message || 'Please try again.');
-            }
-          },
-        },
-      ]
-    );
+  // Account deletion needs explicit confirmation and re-authentication, so it
+  // lives on the Privacy & Data Controls screen rather than a one-tap alert.
+  const deleteAccountConfirm = () => go('Privacy');
 
   return (
     <SafeAreaView style={s.safe}>
