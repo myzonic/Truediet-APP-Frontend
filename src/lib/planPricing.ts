@@ -55,3 +55,19 @@ export function describeCurrentTier(
   if ((entitlements || []).includes('premium_content')) return 'Premium';
   return 'Free';
 }
+
+/**
+ * Which action the subscription screen's primary button performs. A free
+ * member must never trigger a billing-portal call (official acceptance test 1);
+ * past_due and canceled members get the billing action.
+ */
+export type MembershipAction = 'signin' | 'upgrade' | 'portal';
+
+export function membershipAction(opts: { signedIn: boolean; status?: string | null }): MembershipAction {
+  if (!opts.signedIn) return 'signin';
+  const status = (opts.status || 'free').toLowerCase();
+  if (status === 'active' || status === 'trialing' || status === 'past_due' || status === 'canceled') {
+    return 'portal';
+  }
+  return 'upgrade';
+}

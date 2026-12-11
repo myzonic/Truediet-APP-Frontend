@@ -36,3 +36,7 @@ export async function loadSubscription(): Promise<SubscriptionState> {
 export async function startCheckout(planId: string): Promise<{ url?: string }> {
   return apiFetch('/api/subscription/checkout', { method: 'POST', body: { planId } });
 }
+
+export async function startPortal(): Promise<{ url?: string }> {
+  return apiFetch('/api/subscription/portal', { method: 'POST' });
+}

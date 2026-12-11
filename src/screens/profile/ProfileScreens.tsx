@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import {
   Activity,
@@ -38,8 +38,8 @@ import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContent, unsaveContent } from '../../lib/content';
-import { loadPlans, loadPlan, loadSubscription, Plan } from '../../lib/subscription';
-import { formatPlanPrice, planIntervalLabel, isMembershipPlan } from '../../lib/planPricing';
+import { loadPlans, loadPlan, loadSubscription, startPortal, Plan } from '../../lib/subscription';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import { deleteAccount, exportAccountData } from '../../lib/account';
 import { updateName } from '../../lib/auth-service';
@@ -1052,83 +1052,186 @@ export function PackageDetailScreen({ navigation, route }: any) {
 }
 
 export function SubscriptionScreen({ navigation }: any) {
+  const { user } = useAuth();
   const [state, setState] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
+    if (!user) {
+      setState(null);
+      setLoading(false);
+      return;
+    }
     let active = true;
-    (async () => {
-      try {
-        const r = await loadSubscription();
+    setLoading(true);
+    setLoadError('');
+    loadSubscription()
+      .then((r) => {
         if (active) setState(r);
-      } catch {
-        if (active) setOffline(true);
-      } finally {
+      })
+      .catch((e: any) => {
+        if (active) setLoadError(e?.message || 'Could not load your membership.');
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    })();
+      });
     return () => {
       active = false;
     };
-  }, []);
-  const status = state?.subscription?.status || 'inactive';
+  }, [user?.id, reloadKey]);
+
+  const status = state?.subscription?.status || (user ? 'free' : 'signed_out');
   const active = status === 'active' || status === 'trialing';
-  const friendly = active ? 'Active' : status === 'canceled' ? 'Canceled' : 'Free Plan';
+  const pastDue = status === 'past_due';
+  const canceled = status === 'canceled';
+  const periodEnd = state?.subscription?.currentPeriodEnd;
+  const cancelAtPeriodEnd = Boolean(state?.subscription?.cancelAtPeriodEnd);
+  const friendly = active ? 'Active' : pastDue ? 'Action required' : canceled ? 'Canceled' : 'Free Plan';
+  const periodDate = periodEnd ? new Date(periodEnd).toLocaleDateString() : '';
+  const action = membershipAction({ signedIn: Boolean(user), status });
+
+  const manage = async () => {
+    if (busy) return;
+    if (action === 'signin') {
+      navigation.navigate('Login');
+      return;
+    }
+    // A free member has nothing to manage yet: upgrade instead of calling the
+    // billing portal (official acceptance test 1).
+    if (action === 'upgrade') {
+      navigation.navigate('FreePremium');
+      return;
+    }
+    // The portal URL only ever comes from the server; nothing is fabricated.
+    setBusy(true);
+    try {
+      const res = await startPortal();
+      if (res?.url) await Linking.openURL(res.url);
+      else Alert.alert('Billing portal unavailable', 'We could not open the billing portal. Please try again later.');
+    } catch (e: any) {
+      Alert.alert('Billing portal unavailable', e?.message || 'We could not open the billing portal. Please try again later.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retry = (
+    <Pressable
+      style={s.ctaGhost}
+      onPress={() => setReloadKey((k) => k + 1)}
+      accessibilityRole="button"
+      accessibilityLabel="Try again to load your membership"
+    >
+      <Text style={s.ctaGhostText}>Try again</Text>
+    </Pressable>
+  );
+
   return (
     <Page navigation={navigation}>
       <Head
-        eyebrow="SUBSCRIPTION & BILLING"
+        eyebrow="MEMBERSHIP"
         title="Manage your membership."
         copy="View your current access, renewal information, and available upgrade options."
       />
       {loading ? <Text style={s.hint}>Loading membership…</Text> : null}
-      <View style={s.card}>
-        <View style={s.packageTop}>
-          <Text style={s.itemTitle}>Current plan</Text>
-          <Pill label={friendly} tone={active ? 'green' : 'teal'} />
+      {loadError ? (
+        <View style={s.empty} accessibilityRole="alert">
+          <Text style={s.emptyTitle}>We couldn't load your membership.</Text>
+          <Text style={s.emptyCopy}>Please check your connection and try again.</Text>
+          {retry}
         </View>
-        {state?.subscription?.currentPeriodEnd ? (
-          <Text style={s.itemSub}>
-            Renews {new Date(state.subscription.currentPeriodEnd).toLocaleDateString()}
-          </Text>
-        ) : (
-          <Text style={s.itemSub}>
-            {active ? 'Your membership is active.' : 'You are on the free True Diet experience.'}
-          </Text>
-        )}
-      </View>
-
-      <Text style={s.section}>What you have access to</Text>
-      <View style={s.list}>
-        {(state?.entitlements?.length
-          ? state.entitlements
-          : ['learning_hub', 'selected_resources', 'basic_tracking']
-        ).map((e: string) => (
-          <Row
-            key={e}
-            icon={Check}
-            title={e.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-          />
-        ))}
-      </View>
-
-      {offline ? (
-        <Text style={s.hint}>Your membership status could not be loaded just now. Please try again shortly.</Text>
       ) : null}
-      {state && state.paymentsConfigured === false ? (
-        <View style={s.notice}>
-          <ShieldCheck size={18} color={colors.deepTeal} />
-          <Text style={s.noticeText}>
-            To change your membership, contact True Diet and we will help you with the available options.
-          </Text>
-        </View>
+      {!loading && !loadError ? (
+        <>
+          {user ? (
+            <View style={s.card}>
+              <View style={s.packageTop}>
+                <Text style={s.itemTitle}>Current plan</Text>
+                <Pill
+                  label={friendly}
+                  tone={active ? 'green' : pastDue ? 'orange' : canceled ? 'danger' : 'teal'}
+                />
+              </View>
+              <Text style={s.itemSub}>
+                {active
+                  ? cancelAtPeriodEnd
+                    ? `Access until ${periodDate || 'the end of the current period'}.`
+                    : periodDate
+                      ? `Renews ${periodDate}.`
+                      : 'Your membership is active.'
+                  : pastDue
+                    ? 'Payment is past due. Update your billing details to keep access.'
+                    : canceled
+                      ? periodDate
+                        ? `Access until ${periodDate}.`
+                        : 'Your membership is canceled.'
+                      : 'You are on the free True Diet experience.'}
+              </Text>
+            </View>
+          ) : (
+            <View style={s.empty}>
+              <Text style={s.emptyTitle}>Sign in to manage your membership.</Text>
+              <Text style={s.emptyCopy}>Your access, renewal information and options appear here after you sign in.</Text>
+            </View>
+          )}
+
+          <Text style={s.section}>What you have access to</Text>
+          <View style={s.list}>
+            {state?.entitlements?.length ? (
+              state.entitlements.map((e: string) => (
+                <Row
+                  key={e}
+                  icon={Check}
+                  title={e.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                />
+              ))
+            ) : (
+              <Row icon={Check} title={user ? 'Free plan: learning hub, selected resources, basic tracking' : 'Sign in to view your access'} />
+            )}
+          </View>
+
+          {state && state.paymentsConfigured === false ? (
+            <View style={s.notice}>
+              <ShieldCheck size={18} color={colors.deepTeal} />
+              <Text style={s.noticeText}>
+                Online billing isn't available yet. To change your membership, contact True Diet and we will help you with the available options.
+              </Text>
+            </View>
+          ) : null}
+        </>
       ) : null}
       <Pressable
         style={s.cta}
-        onPress={() => navigation.navigate(active ? 'Packages' : 'FreePremium')}
+        onPress={manage}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel={
+          action === 'signin' ? 'Sign in to manage your membership' : action === 'portal' ? 'Manage Subscription' : 'Upgrade Membership'
+        }
+        accessibilityHint={action === 'portal' ? 'Opens the billing portal' : 'Opens membership options'}
       >
-        <Text style={s.ctaText}>{active ? 'Compare Packages' : 'Upgrade Membership'}</Text>
+        <Text style={s.ctaText}>
+          {busy
+            ? 'Opening…'
+            : action === 'signin'
+              ? 'Sign In'
+              : action === 'portal'
+                ? 'Manage Subscription'
+                : 'Upgrade Membership'}
+        </Text>
       </Pressable>
+      {user ? (
+        <Pressable
+          style={s.ctaGhost}
+          onPress={() => navigation.navigate('Packages')}
+          accessibilityRole="button"
+          accessibilityLabel="View membership options"
+        >
+          <Text style={s.ctaGhostText}>View Membership Options</Text>
+        </Pressable>
+      ) : null}
     </Page>
   );
 }

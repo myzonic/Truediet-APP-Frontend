@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatPlanPrice, planIntervalLabel, isMembershipPlan, describeCurrentTier } from '../src/lib/planPricing.ts';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, describeCurrentTier, membershipAction } from '../src/lib/planPricing.ts';
 
 test('formatPlanPrice shows the exact official USD prices', () => {
   assert.equal(formatPlanPrice({ priceCents: 900, currency: 'USD' }), '$9 USD');
@@ -43,4 +43,13 @@ test('describeCurrentTier reflects the server subscription state', () => {
   assert.equal(describeCurrentTier(null, []), 'Free');
   assert.equal(describeCurrentTier({ status: 'canceled' }, ['premium_content']), 'Premium');
   assert.equal(describeCurrentTier({ status: 'past_due' }, []), 'Free');
+});
+
+test('membershipAction never sends a free member to the billing portal', () => {
+  assert.equal(membershipAction({ signedIn: false, status: 'free' }), 'signin');
+  assert.equal(membershipAction({ signedIn: true, status: 'free' }), 'upgrade');
+  assert.equal(membershipAction({ signedIn: true, status: 'active' }), 'portal');
+  assert.equal(membershipAction({ signedIn: true, status: 'trialing' }), 'portal');
+  assert.equal(membershipAction({ signedIn: true, status: 'past_due' }), 'portal');
+  assert.equal(membershipAction({ signedIn: true, status: 'canceled' }), 'portal');
 });
