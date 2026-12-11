@@ -39,7 +39,7 @@ import { useLayoutMetrics } from '../../theme/responsive';
 import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContentState, unsaveContent } from '../../lib/content';
 import { loadPlans, loadPlan, loadSubscription, startPortal, Plan } from '../../lib/subscription';
-import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction } from '../../lib/planPricing';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction, describeCurrentTier } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import { deleteAccount, exportAccountData } from '../../lib/account';
 import { updateName } from '../../lib/auth-service';
@@ -1441,6 +1441,8 @@ export function ProfileHubScreen({ navigation }: any) {
   const quickCols = columnsFor(2, 132);
   const quickWidth = gridItemWidth(quickCols);
   const [goal, setGoal] = useState<string>('');
+  const [tier, setTier] = useState<'Free' | 'Premium' | null>(null);
+  const [hubLoading, setHubLoading] = useState(true);
   const name = user?.name || 'Guest Member';
   const email = user?.email || 'Not signed in';
   const initials =
@@ -1455,11 +1457,23 @@ export function ProfileHubScreen({ navigation }: any) {
 
   useEffect(() => {
     let active = true;
-    loadProfile()
-      .then((r) => {
-        if (active && r?.profile?.goal) setGoal(r.profile.goal);
-      })
-      .catch(() => undefined);
+    setHubLoading(true);
+    (async () => {
+      try {
+        if (user) {
+          const [profileRes, subRes] = await Promise.all([
+            loadProfile().catch(() => null),
+            loadSubscription().catch(() => null),
+          ]);
+          if (!active) return;
+          if (profileRes?.profile?.goal) setGoal(profileRes.profile.goal);
+          // The tier badge is a server fact, never inferred from local state.
+          if (subRes) setTier(describeCurrentTier(subRes.subscription, subRes.entitlements));
+        }
+      } finally {
+        if (active) setHubLoading(false);
+      }
+    })();
     return () => {
       active = false;
     };
@@ -1469,6 +1483,15 @@ export function ProfileHubScreen({ navigation }: any) {
     // React Navigation bubbles unhandled actions to the parent navigator, so
     // this works whether Profile is mounted as a tab or as a stack screen.
     navigation.navigate(route, params);
+  };
+
+  // Account rows need an identity: signed-out members are sent to sign in.
+  const goAccount = (route: string, params?: any) => {
+    if (!user) {
+      go('Login');
+      return;
+    }
+    go(route, params);
   };
 
   const signOut = () =>
@@ -1514,6 +1537,10 @@ export function ProfileHubScreen({ navigation }: any) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        <Text style={s.eyebrow}>PROFILE</Text>
+        <Text style={s.title} accessibilityRole="header">Your True Diet account.</Text>
+        <Text style={s.copy}>Manage your account, personalized nutrition information, saved content, and app preferences.</Text>
+        {hubLoading ? <Text style={s.hint}>Loading your account…</Text> : null}
         {/* Profile Header */}
         <View style={s.profileHeader}>
           <View style={s.avatar}>
@@ -1523,8 +1550,8 @@ export function ProfileHubScreen({ navigation }: any) {
           <Text style={s.email}>{email}</Text>
           <PillGroup style={{ justifyContent: 'center', marginTop: 12 }}>
             <Pill
-              label={user ? 'Active Member' : 'Guest Mode'}
-              tone={user ? 'green' : 'teal'}
+              label={user ? (tier ? `${tier} Plan` : 'Member') : 'Guest Mode'}
+              tone={tier === 'Premium' ? 'green' : 'teal'}
             />
             {goal ? <Pill label={`Focus: ${goal}`} tone="teal" /> : null}
             <Pill
@@ -1537,10 +1564,10 @@ export function ProfileHubScreen({ navigation }: any) {
 
         {!user ? (
           <View style={s.authActions}>
-            <Pressable style={[s.cta, { flex: 1, marginTop: 0 }]} onPress={() => go('Login')}>
+            <Pressable style={[s.cta, { flex: 1, marginTop: 0 }]} onPress={() => go('Login')} accessibilityRole="button" accessibilityLabel="Sign In">
               <Text style={s.ctaText}>Sign In</Text>
             </Pressable>
-            <Pressable style={[s.ctaGhost, { flex: 1, marginTop: 0 }]} onPress={() => go('CreateAccount')}>
+            <Pressable style={[s.ctaGhost, { flex: 1, marginTop: 0 }]} onPress={() => go('CreateAccount')} accessibilityRole="button" accessibilityLabel="Create Account">
               <Text style={s.ctaGhostText}>Create Account</Text>
             </Pressable>
           </View>
@@ -1548,22 +1575,22 @@ export function ProfileHubScreen({ navigation }: any) {
 
         {/* Quick Stats / Shortcuts */}
         <View style={[s.quickGrid, { gap: gutter }]}>
-          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('ProgressPatterns')}>
+          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('ProgressPatterns')} accessibilityRole="button" accessibilityLabel="My Progress. Weekly patterns and weight">
             <TrendingUp size={20} color={colors.deepTeal} />
             <Text style={s.quickCardTitle}>My Progress</Text>
             <Text style={s.quickCardSub}>Weekly patterns & weight</Text>
           </Pressable>
-          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('SavedContent')}>
+          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => goAccount('SavedContent')} accessibilityRole="button" accessibilityLabel="Saved Library. Articles, recipes and guides">
             <Heart size={20} color={colors.green} />
             <Text style={s.quickCardTitle}>Saved Library</Text>
             <Text style={s.quickCardSub}>Articles, recipes & guides</Text>
           </Pressable>
-          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('MealPlans')}>
+          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('MealPlans')} accessibilityRole="button" accessibilityLabel="My Meal Plans. Weekly plans and groceries">
             <CalendarDays size={20} color={colors.deepTeal} />
             <Text style={s.quickCardTitle}>My Meal Plans</Text>
             <Text style={s.quickCardSub}>Weekly plans & groceries</Text>
           </Pressable>
-          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('MealLog')}>
+          <Pressable style={[s.quickCard, { width: quickWidth }]} onPress={() => go('MealLog')} accessibilityRole="button" accessibilityLabel="My Food Diary. Log meals and check-ins">
             <Utensils size={20} color={colors.orange} />
             <Text style={s.quickCardTitle}>My Food Diary</Text>
             <Text style={s.quickCardSub}>Log meals & check-ins</Text>
@@ -1576,31 +1603,31 @@ export function ProfileHubScreen({ navigation }: any) {
             icon={UserCheck}
             title="Personal Information & Edit Profile"
             subtitle="Full name, age, height, weight, and profile settings"
-            onPress={() => go('NutritionProfileSettings')}
+            onPress={() => goAccount('NutritionProfileSettings')}
           />
           <Row
             icon={Sparkles}
             title="My Nutrition Goals"
             subtitle={goal || 'Set or update your primary nutrition focus'}
-            onPress={() => go('NutritionProfileSettings')}
+            onPress={() => goAccount('NutritionProfileSettings')}
           />
           <Row
             icon={ShieldCheck}
             title="Health Conditions"
             subtitle="Evidence-based nutrition notes for specific conditions"
-            onPress={() => go('HealthConditions')}
+            onPress={() => goAccount('HealthConditions')}
           />
           <Row
             icon={Heart}
             title="Allergies & Food Preferences"
             subtitle="Manage food allergies, intolerances, and dietary patterns"
-            onPress={() => go('NutritionProfileSettings')}
+            onPress={() => goAccount('NutritionProfileSettings')}
           />
           <Row
             icon={Activity}
             title="Nutrition Assessment"
             subtitle="Complete or update your comprehensive evaluation"
-            onPress={() => go('NutritionAssessment')}
+            onPress={() => goAccount('NutritionAssessment')}
           />
         </View>
 
@@ -1616,7 +1643,7 @@ export function ProfileHubScreen({ navigation }: any) {
             icon={BookOpen}
             title="Saved Resources & Library"
             subtitle="Saved articles, recipes, guides, and ResourceHub"
-            onPress={() => go('SavedContent')}
+            onPress={() => goAccount('SavedContent')}
           />
           <Row
             icon={CalendarDays}
@@ -1666,19 +1693,25 @@ export function ProfileHubScreen({ navigation }: any) {
             icon={CreditCard}
             title="Subscription & Billing"
             subtitle="Manage your plan, access, and service packages"
-            onPress={() => go('Subscription')}
+            onPress={() => goAccount('Subscription')}
+          />
+          <Row
+            icon={Sparkles}
+            title="Packages & Services"
+            subtitle="Membership plans, pricing, and nutrition support"
+            onPress={() => go('Packages')}
           />
           <Row
             icon={LockKeyhole}
             title="Privacy & Security"
             subtitle="Consent controls, data export, and account security"
-            onPress={() => go('Privacy')}
+            onPress={() => goAccount('Privacy')}
           />
           <Row
             icon={Edit3}
             title="Account Settings & Change Password"
             subtitle="Accessibility, notifications, and password management"
-            onPress={() => go('Settings')}
+            onPress={() => goAccount('Settings')}
           />
           <Row
             icon={CircleHelp}
