@@ -108,6 +108,16 @@ export async function signInWithGoogle(): Promise<{
 }
 
 /**
+ * Removes every locally stored credential. Shared by both sign-out paths.
+ */
+async function clearLocalCredentials(): Promise<void> {
+  await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+  await SecureStore.deleteItemAsync(SESSION_TOKEN_KEY_NAME);
+  await SecureStore.deleteItemAsync(COOKIE_KEY);
+  await SecureStore.deleteItemAsync(USER_KEY);
+}
+
+/**
  * Logs out the current user.
  * Deletes the server-side session row (best effort) and clears local tokens.
  */
@@ -118,10 +128,20 @@ export async function signOut() {
   } catch {
     // local cleanup must happen even if the network call fails
   }
-  await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
-  await SecureStore.deleteItemAsync(SESSION_TOKEN_KEY_NAME);
-  await SecureStore.deleteItemAsync(COOKIE_KEY);
-  await SecureStore.deleteItemAsync(USER_KEY);
+  await clearLocalCredentials();
+}
+
+/**
+ * Revokes every server-side session for this account ("sign out of all
+ * devices"), then clears local credentials.
+ *
+ * Unlike signOut(), a failure is thrown to the caller: local sign-out must
+ * never be reported as successful when the server did not confirm the
+ * revocation of the other sessions.
+ */
+export async function signOutAllDevices(): Promise<void> {
+  await apiFetch('/api/auth/logout-all', { method: 'POST' });
+  await clearLocalCredentials();
 }
 
 /**

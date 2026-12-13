@@ -532,7 +532,7 @@ const DEFAULT_NOTIF: Record<string, boolean> = {
 const DEFAULT_ACCESS: Record<string, boolean> = { largerText: false, reduceMotion: false };
 
 export function SettingsScreen({ navigation, route }: any) {
-  const { user, signOutUser, refetchSession } = useAuth();
+  const { user, signOutUser, signOutAllDevices, refetchSession } = useAuth();
   const [notif, setNotif] = useState<Record<string, boolean>>(DEFAULT_NOTIF);
   const [access, setAccess] = useState<Record<string, boolean>>(DEFAULT_ACCESS);
   const [note, setNote] = useState('');
@@ -549,6 +549,7 @@ export function SettingsScreen({ navigation, route }: any) {
   const [editNameOpen, setEditNameOpen] = useState(false);
   const [newName, setNewName] = useState(user?.name || '');
   const [nameBusy, setNameBusy] = useState(false);
+  const [signOutAllBusy, setSignOutAllBusy] = useState(false);
 
   const saveDisplayName = async () => {
     const trimmed = newName.trim();
@@ -676,6 +677,36 @@ export function SettingsScreen({ navigation, route }: any) {
       },
     ]);
   };
+
+  const signOutAllConfirm = () =>
+    Alert.alert(
+      'Sign out of all devices',
+      'This revokes every session, including this device. You will need to sign in again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out Everywhere',
+          style: 'destructive',
+          onPress: async () => {
+            // Duplicate-submission guard.
+            if (signOutAllBusy) return;
+            setSignOutAllBusy(true);
+            try {
+              // The server revokes the sessions first; local state is cleared
+              // only after it confirms.
+              await signOutAllDevices();
+              navigation.getParent('Root')?.replace('Onboarding');
+            } catch (e: any) {
+              // Never claim the sessions were revoked when the server failed.
+              setNoteError(true);
+              setNote(e?.message || 'Could not sign out of all devices. Please try again.');
+            } finally {
+              setSignOutAllBusy(false);
+            }
+          },
+        },
+      ]
+    );
 
   return (
     <Page navigation={navigation}>
@@ -835,7 +866,18 @@ export function SettingsScreen({ navigation, route }: any) {
         <Row icon={ShieldCheck} title="Privacy & Security" subtitle="Consent, data export, and account deletion" onPress={() => navigation.navigate('Privacy')} />
         <Row icon={CircleHelp} title="Help & Support" subtitle="Contact True Diet" onPress={() => navigation.navigate('Support')} />
         <Row icon={FileText} title="Legal" subtitle="Terms, Privacy Policy, and Disclaimers" onPress={() => navigation.navigate('Legal')} />
-        {user ? <Row icon={LogOut} title="Sign Out" onPress={signOut} danger /> : null}
+        {user ? (
+          <>
+            <Row icon={LogOut} title="Sign Out" subtitle="Sign out on this device" onPress={signOut} danger />
+            <Row
+              icon={LogOut}
+              title={signOutAllBusy ? 'Signing out everywhere…' : 'Sign out of all devices'}
+              subtitle="Revoke every session, including other phones and tablets"
+              onPress={signOutAllConfirm}
+              danger
+            />
+          </>
+        ) : null}
       </View>
     </Page>
   );

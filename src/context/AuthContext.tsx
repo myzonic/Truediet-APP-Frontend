@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { getSession, signOut, updateName } from '../lib/auth-service';
+import { getSession, signOut, signOutAllDevices as authSignOutAllDevices, updateName } from '../lib/auth-service';
 import { clearPendingTracking, flushPendingTracking } from '../lib/track';
+import { clearSavedCache } from '../lib/content';
 import { setUnauthorizedHandler } from '../lib/api-client';
 import { ensurePushRegistered, unregisterDevice } from '../lib/notifications';
 import { navigationRef } from '../navigation/ref';
@@ -29,6 +30,8 @@ interface AuthContextType {
   /** True only once a real session has been confirmed by the server. */
   isAuthenticated: boolean;
   signOutUser: () => Promise<void>;
+  /** Revokes every server session, then clears local state (throws on failure). */
+  signOutAllDevices: () => Promise<void>;
   refetchSession: () => Promise<{ user: User | null; session: Session | null }>;
   updateName: (name: string) => Promise<{ user: User | null }>;
 }
@@ -167,7 +170,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // clearing a local queue must never block sign-out
       }
       await SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined);
+      // The saved-content cache is member-specific; never leave it behind.
+      await clearSavedCache().catch(() => undefined);
     }
+  };
+
+  /**
+   * "Sign out of all devices": the server revokes every session first and only
+   * then is local state cleared. A failure keeps this device signed in and is
+   * reported to the caller, so the app never claims other sessions were
+   * revoked when they were not.
+   */
+  const signOutAllDevices = async () => {
+    try {
+      // Detach this device while the session is still valid.
+      await unregisterDevice();
+    } catch {
+      // Device bookkeeping must never block a security action.
+    }
+    await authSignOutAllDevices(); // throws when the server did not confirm
+    everSignedIn.current = false;
+    setUser(null);
+    setSession(null);
+    try {
+      await clearPendingTracking();
+    } catch {
+      // clearing a local queue must never mask the sign-out
+    }
+    await Promise.all([
+      SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined),
+      clearSavedCache().catch(() => undefined),
+    ]);
   };
 
   return (
@@ -178,6 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthenticated: Boolean(user),
         signOutUser,
+        signOutAllDevices,
         refetchSession: fetchSession,
         updateName,
       }}
@@ -193,6 +227,7 @@ export const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   isAuthenticated: false,
   signOutUser: async () => {},
+  signOutAllDevices: async () => {},
   refetchSession: async () => ({ user: null, session: null }),
   updateName: async () => ({ user: null }),
 });

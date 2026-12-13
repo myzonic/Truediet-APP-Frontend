@@ -102,6 +102,11 @@ export async function loadSavedContent(): Promise<ContentSummary[]> {
   return (await loadSavedContentState()).items;
 }
 
+/** Clears the device cache of saved items (used when a member signs out). */
+export async function clearSavedCache(): Promise<void> {
+  await writeSaved([]);
+}
+
 export async function saveContent(contentId: string, meta?: SaveMeta): Promise<void> {
   const existing = await readSaved();
   const alreadySaved = existing.some((item) => item.id === contentId);

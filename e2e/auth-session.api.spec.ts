@@ -22,6 +22,10 @@ async function login(request: Req, n: number, password: string, ip: string) {
 }
 
 test.describe('JWT session revocation', () => {
+  test('logout-all requires authentication', async ({ request }) => {
+    expect((await request.post(`${API}/api/auth/logout-all`)).status()).toBe(401);
+  });
+
   test('a JWT with a live session works, and logout-all revokes it immediately', async ({ request }) => {
     const { jwt } = await login(request, 20, 'qa-password-20', '203.0.113.70');
     const auth = { authorization: `Bearer ${jwt}` };
