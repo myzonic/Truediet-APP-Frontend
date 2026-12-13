@@ -94,13 +94,13 @@ export default function App() {
   if (!loaded) return null;
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <OnboardingProvider>
+      <OnboardingProvider>
+        <AuthProvider>
           <NavigationContainer ref={navigationRef}>
             <RootNavigator />
           </NavigationContainer>
-        </OnboardingProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </OnboardingProvider>
     </SafeAreaProvider>
   );
 }

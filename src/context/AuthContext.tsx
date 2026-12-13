@@ -3,7 +3,8 @@ import { AppState, AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getSession, signOut, signOutAllDevices as authSignOutAllDevices, updateName } from '../lib/auth-service';
 import { clearPendingTracking, flushPendingTracking } from '../lib/track';
-import { clearSavedCache } from '../lib/content';
+import { clearUserScopedStorage } from '../lib/userDataCleanup';
+import { useOnboarding } from './OnboardingContext';
 import { setUnauthorizedHandler } from '../lib/api-client';
 import { ensurePushRegistered, unregisterDevice } from '../lib/notifications';
 import { navigationRef } from '../navigation/ref';
@@ -49,6 +50,7 @@ const FOREGROUND_REFRESH_MS = 5 * 60 * 1000;
 const CACHED_USER_KEY = 'truediet.auth.user';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { resetOnboarding } = useOnboarding();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -170,8 +172,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // clearing a local queue must never block sign-out
       }
       await SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined);
-      // The saved-content cache is member-specific; never leave it behind.
-      await clearSavedCache().catch(() => undefined);
+      // Every member-specific cache goes too; device ids stay.
+      await clearUserScopedStorage().catch(() => undefined);
+      resetOnboarding();
     }
   };
 
@@ -199,8 +202,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     await Promise.all([
       SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined),
-      clearSavedCache().catch(() => undefined),
+      clearUserScopedStorage().catch(() => undefined),
     ]);
+    resetOnboarding();
   };
 
   return (
