@@ -12,8 +12,9 @@ async function login(request: import('@playwright/test').APIRequestContext, ip: 
     headers: { 'x-forwarded-for': ip },
     data: { email: 'qa-user-20@qa.local', password: 'qa-password-20' },
   });
-  expect(res.status()).toBe(200);
-  const body = await res.json();
+  const text = await res.text();
+  expect(res.status(), text).toBe(200);
+  const body = JSON.parse(text);
   return { jwt: body.token as string, sessionToken: body.session.token as string };
 }
 
