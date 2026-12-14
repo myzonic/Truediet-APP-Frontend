@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 
 interface Props {
@@ -27,8 +27,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error): void {
-    // Message only: no request bodies, tokens or personal data.
-    console.error('Unhandled UI error:', error?.message || 'unknown');
+    // Name only: a message can accidentally embed user data, a token or a
+    // request body, so it is never logged.
+    console.error('Unhandled UI error:', error?.name || 'Error');
   }
 
   retry = (): void => {
@@ -38,24 +39,22 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render(): React.ReactNode {
     if (!this.state.hasError) return this.props.children;
     return (
-      <SafeAreaProvider>
-        <SafeAreaView style={s.safe}>
-          <View style={s.card} accessibilityRole="alert">
-            <Text style={s.title}>Something went wrong.</Text>
-            <Text style={s.copy}>
-              True Diet hit an unexpected problem. Your account and saved data are safe.
-            </Text>
-            <Pressable
-              style={({ pressed }) => [s.cta, pressed && s.pressed]}
-              onPress={this.retry}
-              accessibilityRole="button"
-              accessibilityLabel="Try again"
-            >
-              <Text style={s.ctaText}>Try again</Text>
-            </Pressable>
-          </View>
-        </SafeAreaView>
-      </SafeAreaProvider>
+      <SafeAreaView style={s.safe}>
+        <View style={s.card} accessibilityRole="alert">
+          <Text style={s.title}>Something went wrong.</Text>
+          <Text style={s.copy}>
+            True Diet hit an unexpected problem. Your account and saved data are safe.
+          </Text>
+          <Pressable
+            style={({ pressed }) => [s.cta, pressed && s.pressed]}
+            onPress={this.retry}
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+          >
+            <Text style={s.ctaText}>Try again</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
     );
   }
 }
