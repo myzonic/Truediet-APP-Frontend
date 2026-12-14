@@ -64,3 +64,22 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | UNIT-01 | Frontend unit tests | 35/35 | PASS |
 | COMP-01 | Component tests | 4/4 | PASS |
 | E2E-01 | Playwright suite | 104 passed, 1 skipped | PASS |
+
+## Phase 3 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| F3-01 | Feature matrix | 41 features: 20 PASS, 8 PARTIAL, 3 BLOCKED, 10 implemented-not-runtime-tested | REVIEWED |
+| F3-02 | Auth/account flows | API suites (register, login, logout, logout-all, expiry, delete, OAuth state) | PASS (Google E2E BLOCKED) |
+| F3-03 | Onboarding/profile | API + code review; UI journey BLOCKED | PARTIAL |
+| F3-04 | Nutrition/tracking | meals, water (date boundary), hunger, weight, progress | PASS |
+| F3-05 | Recipes/content | list, detail sections, save/unsave | PASS |
+| F3-06 | Webinars | capacity 10/30 ×5, duplicates, join URL | PASS |
+| F3-07 | Notifications | inbox, unread, mark-all, isolation | PASS (delivery BLOCKED) |
+| F3-08 | Account/privacy | export, delete with re-auth, session invalidation | PASS |
+| F3-09 | Admin/staff | staff key only; no full admin panel | PARTIAL |
+| F3-10 | Contract audit | All inventoried calls matched | PASS |
+| F3-11 | Database integrity | PG18.7 migrate/seed/restore; concurrency | PASS |
+| F3-12 | Offline/network | Code reviewed; runtime NOT TESTED | REVIEWED |
+| F3-13 | Navigation linking | Absent (device validation needed) | FAIL |
+| F3-14 | Messages/appointments/Cal.com/resource hub API tests | No dedicated specs | NOT TESTED |
