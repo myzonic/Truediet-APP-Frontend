@@ -84,6 +84,18 @@ migration is `0013` (weight entries).
 | `DIETITIAN_API_KEY` | `/staff` and reply endpoint | set |
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID_*`, `CAL_WEBHOOK_SECRET` | scheduling | set |
 | `EXPO_ACCESS_TOKEN` | EAS push | **not set** — push delivery pending |
+| `REDIS_URL` | Shared rate-limit store (Dokploy Redis service) | set in Dokploy |
+
+### Rate limiting and Redis
+
+Auth endpoints are rate limited (IP plus hashed-account buckets, fail-closed).
+When `REDIS_URL` is set, the backend uses the Dokploy Redis service as the
+shared store so limits hold across instances; without it the documented
+in-memory interim applies (single instance only). The URL (which contains the
+password) lives only in Dokploy's environment and is never logged. If Redis is
+unreachable, limited auth endpoints answer `503` until it recovers - they never
+silently fall back to memory. Verify after deployment by checking the startup
+log line `[rate-limit] Redis store ready`.
 
 ## 6. Application behaviour verified against production
 
