@@ -1,0 +1,36 @@
+# TrueDiet Master Audit Matrix
+
+Baseline: frontend `7c93ed3` = origin/main · backend `6565ff0` = origin/main (both clean).
+Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE · FIXED AND VERIFIED.
+
+| ID | Phase | Area | Source | Expected | Actual | Evidence | Pri | Tests | Status | Next action |
+|---|---|---|---|---|---|---|---|---|---|---|
+| FE-CFG-01 | 0-A | Expo/RN versions | package.json | SDK 52-compatible | Expo 52.0.49, RN 0.76.9 | `expo install --check` PASS | P2 | expo check | PASS | none |
+| FE-NAV-01 | 0-A | Navigation registration | src/navigation/* | All screens routed | 67 stack routes + 5 tabs | source count | P2 | none | REVIEWED | add nav smoke tests |
+| FE-TS-01 | 0-A | TypeScript | src/** | Compiles | 0 errors | `tsc --noEmit` | P2 | executed | PASS | none |
+| FE-UI-01 | 0-A | Responsive shell | web build | 10 viewports | no overflow, no crash | Playwright UI | P2 | 11/11 | PASS | per-screen visual audit on device |
+| FE-UI-02 | 0-A | Screen-level visual audit | all screens | Every screen inspected | Not possible without device/browser screen access | — | P2 | none | BLOCKED | device QA |
+| FE-A11Y-01 | 0-A | Accessibility | components | Roles/labels on controls | Improved on Screens 26-38 and shared Row | code review | P3 | component tests | REVIEWED | app-wide pass |
+| BE-RUN-01 | 0-B | Hono entry/routes | server/src/index.ts | All routes mounted | 18 route modules | source | P2 | API suite | PASS | none |
+| BE-MIG-01 | 0-C | Migration inventory | server/src/db/migrations | 0000-0019 | 20 files, 20 journal entries | `db:validate` | P1 | executed | PASS | none |
+| BE-MIG-02 | 0-C | Production journal | production backup | All applied | 20/20 applied, latest 0019 | Phase 0E backup evidence | P1 | offline extract | PASS | re-verify live if desired |
+| BE-MIG-03 | 0-C | Startup migrations | server/src/index.ts | Controlled | Migrations always run before serve | source | P1 | none | REVIEWED | migration gate proposal |
+| BE-DB-01 | 0-C | Schema | server/src/db/schema.ts | Consistent | 32 public tables on fresh PG18.7 | Phase 1E run | P2 | executed | PASS | none |
+| BE-SEC-01 | 0-G | Rate limiting | src/lib/rateLimit.ts | Present, fail-closed | Implemented; Redis-backed when REDIS_URL set | 68 API tests | P1 | executed | PASS | live Redis re-check after deploy |
+| BE-SEC-02 | 0-G | Client IP trust | src/lib/rateLimit.ts | No spoof bypass | Uses X-Real-IP/last XFF hop | unit tests | P1 | executed | PASS | Traefik behavior UNVERIFIED |
+| BE-SEC-03 | 0-G | Body limits | src/lib/bodyLimit.ts | Caps incl chunked | Content-Length + streamed chunked | unit + API tests | P1 | executed | PASS | none |
+| BE-SEC-04 | 0-G | OAuth state | src/routes/auth.ts | Mandatory, atomic | DELETE..RETURNING, single-use | 5 API tests | P1 | executed | PASS | real Google E2E on device |
+| BE-SEC-05 | 0-G | JWT revocation | src/lib/session.ts | Live session required | Implemented | expiry/revocation tests | P1 | executed | PASS | none |
+| BE-SEC-06 | 0-G | Security headers | src/lib/securityHeaders.ts | Baseline headers | nosniff, DENY, referrer, HSTS in prod | API tests | P2 | executed | PASS | live production header check |
+| BE-SEC-07 | 0-G | Staff diagnostics | src/routes/diagnostics.ts | Admin-only | Staff key, timing-safe | diagnostics tests | P2 | executed | PASS | none |
+| INT-01 | 0-D | Frontend API calls | src/lib/*.ts | All routes exist | No unmatched call found | Phase 2C audit | P1 | API suite | REVIEWED | contract tests per domain |
+| DB-01 | 0-C | Production schema | TDDB | Matches repo | Backup restored; 32 tables | Phase 1F restore | P1 | executed | PASS | none |
+| SEC-01 | 0-G | Credential exposure | Dokploy env | No exposed secret | DB credential shared in chat | conversation | P0 | none | BLOCKED | rotate credential |
+| SEC-02 | 0-G | Proxy trust | Dokploy/Traefik | Verified headers | No configuration available | Phase 1H | P1 | none | BLOCKED | operator inspect Traefik |
+| PAY-01 | 0-E | Payment provider | src/routes/subscription.ts | Purchasable membership | Checkout/portal/webhook stubs | API tests | P1 | executed | BLOCKED | provider integration |
+| PUSH-01 | 0-E | Push delivery | src/lib/notifications.ts | Working delivery | Registration + worker implemented; delivery unverified | mocked tests | P1 | partial | BLOCKED | credentials + device |
+| AUTH-01 | 0-G | Google OAuth | auth.ts / auth-service.ts | Working sign-in | Configured in production; not device-tested | health flag true | P1 | none | BLOCKED | device test |
+| DEV-01 | 0-H | Device testing | Android/iOS | Real-device QA | No device/emulator available | Phase 2G | P1 | none | BLOCKED | device QA |
+| RELEASE-01 | 0-F | Play Console | Google Play | Internal testing ready | Console not inspectable from here | Phase 2J | P1 | none | BLOCKED | operator console setup |
+| EAS-01 | 0-H | Android builds | EAS | Build succeeds | Preview APK + production AAB FINISHED | Phase 2I | P2 | executed | PASS | none |
+| EAS-02 | 0-H | iOS builds | EAS | Build succeeds | Credentials missing | Phase 2I | P1 | none | BLOCKED | Apple Developer setup |
