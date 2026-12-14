@@ -83,3 +83,16 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | F3-12 | Offline/network | Code reviewed; runtime NOT TESTED | REVIEWED |
 | F3-13 | Navigation linking | Absent (device validation needed) | FAIL |
 | F3-14 | Messages/appointments/Cal.com/resource hub API tests | No dedicated specs | NOT TESTED |
+
+## Phase 4 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| P4-PERF-01 | Mobile profiling | No device/emulator/SDK | BLOCKED |
+| P4-PERF-02 | API latency / load test | No harness; production load-testing forbidden | NOT TESTED |
+| P4-DB-01 | PostgreSQL performance | Schema/index/FK evidence from isolated PG18.7; no EXPLAIN measurements | PARTIAL |
+| P4-REDIS-01 | Live Redis concurrency | Historical live run FAILED before fix; corrected script not yet re-run | BLOCKED |
+| P4-NET-01 | Offline/network runtime | Code reviewed; no device | PARTIAL |
+| P4-STAB-01 | Long-session stability | No native runtime | BLOCKED |
+| P4-FIX-01 | Redis atomic consume | Fixed in `6565ff0`; unit tests PASS | FIXED IN CODE |
+| P4-HYGIENE-01 | Request timeout/backoff | Missing in `api-client.ts` | P2 OBSERVATION |
