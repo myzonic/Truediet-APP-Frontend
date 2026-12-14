@@ -3,6 +3,7 @@ import { API_BASE_URL, apiFetch } from './api-client';
 import { learnTopics, LearnArticle, LearnTopic } from './learnContent';
 import { myths, Myth } from './mythContent';
 import { recipes, Recipe } from './recipeContent';
+import { mapRecipeContent, minutesFrom, parseSections, stripTitle } from './recipeMapping';
 
 export type { LearnArticle, LearnTopic, Myth, Recipe };
 
@@ -45,35 +46,6 @@ export function clearContentCache(): void {
 }
 
 // ---------------------------------------------------------------- markdown
-function stripTitle(body: string): { title: string; rest: string } {
-  const lines = body.split('\n');
-  const title = (lines[0] ?? '').replace(/^#\s*/, '').trim();
-  return { title, rest: lines.slice(1).join('\n').trim() };
-}
-
-function parseSections(body: string): { heading: string; body: string }[] {
-  const sections: { heading: string; body: string }[] = [];
-  const pattern = /^##\s+(.+)$/gm;
-  let match: RegExpExecArray | null;
-  const marks: { heading: string; index: number; end: number }[] = [];
-
-  while ((match = pattern.exec(body)) !== null) {
-    marks.push({ heading: match[1].trim(), index: match.index, end: match.index + match[0].length });
-  }
-
-  for (let i = 0; i < marks.length; i++) {
-    const start = marks[i].end;
-    const end = i + 1 < marks.length ? marks[i + 1].index : body.length;
-    // The seed appends the education disclaimer as a blockquote at the end of
-    // the body. Screens render their own disclaimer, so drop the duplicate.
-    const text = body
-      .slice(start, end)
-      .replace(/\n*>\s*True Diet provides education[^\n]*/gi, '')
-      .trim();
-    sections.push({ heading: marks[i].heading, body: text });
-  }
-  return sections;
-}
 
 // Resource bodies are seeded as simple markdown (title + subtitle + disclaimer)
 // and may also carry optional "## Section" headings. Exported so Resource Detail
@@ -97,11 +69,6 @@ function paragraphs(text: string): string[] {
     .filter(Boolean);
 }
 
-function minutesFrom(text: string | undefined): number | undefined {
-  if (!text) return undefined;
-  const found = text.match(/(\d+)\s*min/i);
-  return found ? Number(found[1]) : undefined;
-}
 
 // ---------------------------------------------------------------- topics
 
@@ -247,32 +214,6 @@ export async function loadMyths(): Promise<Myth[]> {
 }
 
 // ---------------------------------------------------------------- recipes
-function mapRecipeItem(item: any): Recipe {
-  const body = item.body || '';
-  const { rest } = stripTitle(body);
-  const sections = parseSections(rest);
-  const whyItWorks = sections.find((s) => s.heading.toLowerCase() === 'why it works')?.body || '';
-  const ingredients = (sections.find((s) => s.heading.toLowerCase() === 'ingredients')?.body || '')
-    .split('\n')
-    .map((line) => line.replace(/^[-*]\s*/, '').trim())
-    .filter(Boolean);
-  const steps = (sections.find((s) => s.heading.toLowerCase() === 'method')?.body || '')
-    .split('\n')
-    .map((line) => line.replace(/^\d+[.)]\s*/, '').trim())
-    .filter(Boolean);
-  const tip = sections.find((s) => s.heading.toLowerCase() === 'tip')?.body || '';
-  const [time, category] = item.subtitle.split('·').map((part: string) => part.trim());
-  return {
-    id: item.slug.replace(/^recipe-/, ''),
-    title: item.title,
-    time: time || `${minutesFrom(item.subtitle) ?? 20} min`,
-    category: category || item.category || 'Recipe',
-    whyItWorks,
-    ingredients,
-    steps,
-    tip,
-  };
-}
 
 export interface RecipesLoadResult {
   items: Recipe[];
@@ -289,7 +230,7 @@ export async function loadRecipesWithStatus(): Promise<RecipesLoadResult> {
     const items = await fetchAll();
     const dbRecipes = items.filter((item) => item.type === 'recipe');
     if (!dbRecipes.length) return { items: recipes, source: 'local' };
-    return { items: dbRecipes.map(mapRecipeItem), source: 'api' };
+    return { items: dbRecipes.map(mapRecipeContent), source: 'api' };
   } catch {
     return { items: recipes, source: 'local' };
   }

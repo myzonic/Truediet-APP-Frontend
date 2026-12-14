@@ -331,7 +331,7 @@ without confirmation.
 ---
 
 ## Screen 18 — Progress Dashboard
-**Route / file:** `ProgressPatterns` · `screens/track/ProgressPatternsScreen.tsx` · real (data hardcoded).
+**Route / file:** `ProgressPatterns` · `screens/track/ProgressPatternsScreen.tsx` · real (API-backed: `GET /api/progress`, `/api/hunger`, `/api/weight`).
 
 **Exact content:** eyebrow `YOUR PROGRESS` · title `Notice the patterns.` · copy "Progress isn't
 about perfect days. Look at what is happening across your week." · hardcoded stats (18 Meals

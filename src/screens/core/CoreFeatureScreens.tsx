@@ -122,25 +122,12 @@ function findLocalRecipe(id?:string,title?:string):Recipe|undefined{
   return undefined;
 }
 
-function mergeRecipeData(primary:Recipe,base?:Recipe):Recipe{
-  if(!base)return primary;
-  return {
-    ...primary,
-    title:primary.title?.trim()||base.title,
-    time:primary.time?.trim()||base.time,
-    category:primary.category?.trim()||base.category,
-    whyItWorks:primary.whyItWorks?.trim()||base.whyItWorks,
-    ingredients:primary.ingredients?.length?primary.ingredients:base.ingredients,
-    steps:primary.steps?.length?primary.steps:base.steps,
-    tip:primary.tip?.trim()||base.tip,
-  };
-}
-
 export function RecipeDetailScreen({navigation,route}:any){
   const [recipe,setRecipe]=useState<Recipe|null>(null);
   const [status,setStatus]=useState<RecipeDetailStatus>('loading');
   const [saved,setSaved]=useState(false);
   const [saving,setSaving]=useState(false);
+  const [offline,setOffline]=useState(false);
   const [reloadKey,setReloadKey]=useState(0);
   const paramId:string|undefined=route.params?.recipeId;
   const paramTitle:string|undefined=route.params?.title;
@@ -162,18 +149,29 @@ export function RecipeDetailScreen({navigation,route}:any){
       }
     };
 
+    setOffline(false);
     loadRecipes().then((list)=>{
       if(!active)return;
       const api=list.find((r)=>r.id===paramId)||list.find((r)=>r.title===paramTitle);
-      const match=api||local;
-      if(!match){setStatus('missing');return;}
-      const hydrated=mergeRecipeData(match,local);
-      setRecipe(hydrated);
-      setStatus('loaded');
-      checkSaved(hydrated);
+      if(api){
+        // The server record is authoritative; local content never overrides it.
+        setRecipe(api);
+        setStatus('loaded');
+        checkSaved(api);
+        return;
+      }
+      if(local){
+        // Clearly labelled fallback - never presented as fresh server data.
+        setRecipe(local);
+        setOffline(true);
+        setStatus('loaded');
+        checkSaved(local);
+        return;
+      }
+      setStatus('missing');
     }).catch(()=>{
       if(!active)return;
-      if(local){setRecipe(local);setStatus('loaded');checkSaved(local);}
+      if(local){setRecipe(local);setOffline(true);setStatus('loaded');checkSaved(local);}
       else setStatus('missing');
     });
 
@@ -232,6 +230,9 @@ export function RecipeDetailScreen({navigation,route}:any){
     <Text style={s.eyebrow}>RECIPE</Text>
     <Text style={s.title} accessibilityRole="header">{recipe.title}</Text>
     <Text style={s.meta}>{recipe.time} · {recipe.category}</Text>
+    {offline?<View style={s.offlineNote}>
+      <Text style={s.offlineText}>Showing the built-in recipe. Connect to see the latest version.</Text>
+    </View>:null}
     <View style={s.hero}><Heart size={38} color={colors.green}/></View>
     <Text style={s.section} accessibilityRole="header">Why it works</Text>
     <Text style={s.copy}>{why?`${why} This is a flexible template - not a prescription. Adapt ingredients to what you enjoy, need, and have available.`:'This is a flexible template - not a prescription. Adapt ingredients to what you enjoy, need, and have available.'}</Text>

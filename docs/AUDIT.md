@@ -81,7 +81,7 @@ Legend — **Type:** `R` dedicated real component · `T` generic template (`Exte
 | 30 | MealLog | `MealLogScreen` | `screens/track/MealLogScreen.tsx` | R | N |
 | 31 | VoiceFoodLog | `VoiceFoodLogScreen` | `screens/core/CoreFeatureScreens.tsx` | R | N |
 | 32 | HungerFullness | `HungerFullnessScreen` | `screens/track/HungerFullnessScreen.tsx` | R | N |
-| 33 | ProgressPatterns | `ProgressPatternsScreen` | `screens/track/ProgressPatternsScreen.tsx` | R | N |
+| 33 | ProgressPatterns | `ProgressPatternsScreen` | `screens/track/ProgressPatternsScreen.tsx` | R | Y |
 
 ### E. Tools
 | 34 | Tools | `ToolsScreen` | `screens/tools/ToolsScreen.tsx` | R | N |
