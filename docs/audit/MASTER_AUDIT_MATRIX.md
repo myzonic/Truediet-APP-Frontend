@@ -50,3 +50,17 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | SEC-21 | Dependency audit | `npm audit`: 77 advisories (64 moderate, 10 high, 3 critical) | NOT REVIEWED | REVIEWED | Triage and upgrade with approval |
 | PAY-01 | Payment provider | Checkout/portal/webhook stubs refuse honestly | BLOCKED | BLOCKED | Provider integration |
 | PUSH-01 | Push delivery | Code + mocked tests done; `EXPO_ACCESS_TOKEN` missing | BLOCKED | BLOCKED | Credentials + device |
+
+## Phase 2 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| UI-02 | Per-screen visual audit | No device/emulator; no per-screen web route | BLOCKED |
+| UI-RSP-01 | Responsive viewports | Shell suite PASS at 10 sizes; 480×960 not covered | PASS (shell); 480×960 NOT TESTED |
+| UI-NAV-01 | React Navigation linking | NavigationContainer has no `linking` prop | FAIL (confirmed gap; fix requires device validation) |
+| UI-A11Y-01 | Accessibility | Labels/roles on 26-38; app-wide sweep absent | PARTIAL |
+| UI-PERF-01 | Performance | Static review only; no measurement possible | NOT TESTED |
+| TYPE-01 | Frontend TypeScript | `tsc --noEmit` 0 errors | PASS |
+| UNIT-01 | Frontend unit tests | 35/35 | PASS |
+| COMP-01 | Component tests | 4/4 | PASS |
+| E2E-01 | Playwright suite | 104 passed, 1 skipped | PASS |
