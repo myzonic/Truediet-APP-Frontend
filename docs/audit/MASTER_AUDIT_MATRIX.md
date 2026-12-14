@@ -34,3 +34,19 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | RELEASE-01 | 0-F | Play Console | Google Play | Internal testing ready | Console not inspectable from here | Phase 2J | P1 | none | BLOCKED | operator console setup |
 | EAS-01 | 0-H | Android builds | EAS | Build succeeds | Preview APK + production AAB FINISHED | Phase 2I | P2 | executed | PASS | none |
 | EAS-02 | 0-H | iOS builds | EAS | Build succeeds | Credentials missing | Phase 2I | P1 | none | BLOCKED | Apple Developer setup |
+
+## Phase 1 update (evidence-backed)
+
+| ID | Area | Evidence | Old status | New status | Remaining risk |
+|---|---|---|---|---|---|
+| BE-MIG-04 | PostgreSQL 18.7 compatibility | Disposable PG18.7 cluster: all 20 migrations + seed ×2 (idempotent), journal 20 | NOT TESTED | PASS | Production is PG18.7; most QA runs use PG16 |
+| DB-02 | Production backup restore | Isolated PG18.7 restore, `pg_restore` exit 0, 32 tables, journal 20 | NOT TESTED | PASS | Backup age / future schedule |
+| EAS-01 | Android release builds | EAS: preview APK FINISHED, production AAB FINISHED, remote keystore | PASS | PASS | Play Console setup absent |
+| EAS-02 | iOS builds | `eas build --platform ios` → credentials not set up | BLOCKED | BLOCKED | Apple Developer account required |
+| SEC-01 | DB credential exposure | Credential shared in chat earlier | BLOCKED | BLOCKED | Rotate in Dokploy (§ PHASE_1_DATABASE_CREDENTIAL_ROTATION) |
+| SEC-02 | Traefik trust | No proxy config available in repos; Dokploy API unauthenticated | BLOCKED | BLOCKED | Verify headers in Dokploy |
+| SEC-03 | DMARC | Live DNS: `v=DMARC1; p=none;` present | Previously reported missing | REVIEWED | Monitor-only policy; strengthen to quarantine |
+| AUTH-01 | Google OAuth | Production `/health` reports `googleSignInEnabled: true`; device flow untested | BLOCKED | BLOCKED | Device test |
+| SEC-21 | Dependency audit | `npm audit`: 77 advisories (64 moderate, 10 high, 3 critical) | NOT REVIEWED | REVIEWED | Triage and upgrade with approval |
+| PAY-01 | Payment provider | Checkout/portal/webhook stubs refuse honestly | BLOCKED | BLOCKED | Provider integration |
+| PUSH-01 | Push delivery | Code + mocked tests done; `EXPO_ACCESS_TOKEN` missing | BLOCKED | BLOCKED | Credentials + device |
