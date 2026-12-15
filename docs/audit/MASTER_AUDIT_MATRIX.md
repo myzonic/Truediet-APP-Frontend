@@ -110,3 +110,15 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | P5-AND-01 | Android device testing | No SDK/adb/emulator/device | BLOCKED |
 | P5-SEC-01 | Security review | No control weakened; rotation still pending | REVIEWED |
 | P5-DOC-01 | Phase 5 documentation | `docs/audit/phase-5/` (13 files) | PASS |
+
+## Phase 6 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| P6-ENV-01 | Android toolchain | Java 17 JRE only; no javac, SDK, adb or emulator | BLOCKED |
+| P6-DEV-01 | Device visual/functional QA | No device available | BLOCKED |
+| P6-RED-01 | Redis live re-run | Needs deployment + container terminal | BLOCKED |
+| P6-CRED-01 | DB credential rotation (P0) | Operator access required | BLOCKED |
+| P6-DEP-01 | Dependency triage | 77 advisories; not re-run | REVIEWED |
+| P6-IOS-01 | iOS release | Apple credentials missing | BLOCKED |
+| P6-DOC-01 | Phase 6 documentation | `docs/audit/phase-6/` (15 files) | PASS |
