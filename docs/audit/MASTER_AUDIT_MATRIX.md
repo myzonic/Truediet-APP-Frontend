@@ -96,3 +96,17 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | P4-STAB-01 | Long-session stability | No native runtime | BLOCKED |
 | P4-FIX-01 | Redis atomic consume | Fixed in `6565ff0`; unit tests PASS | FIXED IN CODE |
 | P4-HYGIENE-01 | Request timeout/backoff | Missing in `api-client.ts` | P2 OBSERVATION |
+
+## Phase 5 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| P5-VIS-01 | Per-screen visual audit | No device/emulator; shell only | BLOCKED |
+| P5-FUNC-01 | Functional testing | API suites PASS; UI runtime not executable | PARTIAL |
+| P5-AUTH-01 | Google OAuth E2E | Device + credentials unavailable | BLOCKED |
+| P5-CALC-01 | Calorie/macronutrient unit tests | No pure calculation module exists | BLOCKED |
+| P5-NAV-01 | Navigation linking | Absent; safe implementation needs device validation | FAIL |
+| P5-IOS-01 | iOS runtime | Apple credentials missing | BLOCKED |
+| P5-AND-01 | Android device testing | No SDK/adb/emulator/device | BLOCKED |
+| P5-SEC-01 | Security review | No control weakened; rotation still pending | REVIEWED |
+| P5-DOC-01 | Phase 5 documentation | `docs/audit/phase-5/` (13 files) | PASS |
