@@ -122,3 +122,19 @@ Statuses: NOT REVIEWED · REVIEWED · PASS · FAIL · BLOCKED · NOT APPLICABLE 
 | P6-DEP-01 | Dependency triage | 77 advisories; not re-run | REVIEWED |
 | P6-IOS-01 | iOS release | Apple credentials missing | BLOCKED |
 | P6-DOC-01 | Phase 6 documentation | `docs/audit/phase-6/` (15 files) | PASS |
+
+## Phase 8 update (evidence-backed)
+
+| ID | Area | Evidence | Status |
+|---|---|---|---|
+| P8-DEF-01 | Meals This Week / Your Progress white screen | Root cause: chart had `minHeight:190` while columns used `height:'100%'` inside `ScrollView`; chart grew to viewport bottom and hid insight/Weight | FIXED AND VERIFIED IN CODE |
+| P8-FIX-01 | Production fix | `bc0a656`: explicit `chart.height:190`, `safeCount()` normalization, malformed-day filtering, chart testID | FIXED AND VERIFIED IN CODE |
+| P8-TEST-01 | Regression tests | `ProgressPatternsScreen.test.tsx`: 7 tests; component suite 11/11, frontend unit 35/35, backend unit 64/64 | PASS |
+| P8-SUITE-01 | Full suites | Frontend TS PASS, Playwright 104 passed/1 skipped, Expo install check PASS, backend TS PASS | PASS |
+| P8-BUILD-01 | Corrected preview APK | EAS `07370140-9208-4fe2-88d6-e961cebc3f74`, commit `bc0a656`, FINISHED, 161,793,335 bytes | PASS |
+| P8-DEV-01 | Device verification, NOTE 23 | Android 14 / SDK 34 / 1080×2460 @480dpi; installed and retested; chart bounded `[51,1139][1029,1623]`; insight, check-ins, Weight, disclaimer reachable; revisit stable; no app errors | FIXED AND DEVICE VERIFIED |
+| P8-REPRO-01 | Before evidence | Old build `044b2e79` from `47f99b3`: chart `[51,1139][1029,2338]` → `[51,106][1029,2338]`; no JS/native error | REVIEWED |
+| P8-VP-01 | Viewport/OS/font coverage | Only NOTE 23 physically tested. 320–360, 361–393, 394–430, 431+, Android 10–13/15–16, font/display scaling, landscape, iOS: NOT TESTED | PARTIAL |
+| P8-API-01 | Production API shape | `/api/progress`, `/api/hunger`, `/api/weight` returned 401 unauthenticated; no credentials used; malformed-data handling covered by unit tests | REVIEWED |
+| P8-CAL-01 | Cal.com phone books video | Public phone event `7735026` / video `7621486`; `/api/cal/config` reports both consultation event IDs as `7621486`, booking URL `/truediet/30min`; phone number not sent by app | BLOCKED |
+| P8-DOC-01 | Phase 8 documentation | `docs/audit/phase-8/MEALS_THIS_WEEK_WHITE_SCREEN.md`, `CAL_COM_PHONE_VIDEO_EVENT_MISMATCH.md`, screenshots/ | PASS |
