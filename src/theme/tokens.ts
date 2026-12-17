@@ -1,5 +1,6 @@
 import { colors } from './colors';
 import { CONTENT_MAX_WIDTH, TAB_BAR_MAX_WIDTH } from './layout';
+import { typeTokens as type } from './typography';
 
 /**
  * Consistent TrueDiet application design tokens.
@@ -51,48 +52,14 @@ export const breakpoints = {
 } as const;
 
 export const typography = {
-  fontHeading: 'Roboto',
-  fontBody: 'Roboto',
-  eyebrow: {
-    fontFamily: 'Roboto',
-    fontSize: 10,
-    fontWeight: '700' as const,
-    letterSpacing: 1.4,
-    color: colors.green,
-  },
-  h1: {
-    fontFamily: 'Roboto',
-    fontSize: 28,
-    lineHeight: 36,
-    fontWeight: '700' as const,
-    color: colors.text,
-  },
-  h2: {
-    fontFamily: 'Roboto',
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: '700' as const,
-    color: colors.text,
-  },
-  h3: {
-    fontFamily: 'Roboto',
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700' as const,
-    color: colors.text,
-  },
-  body: {
-    fontFamily: 'Roboto',
-    fontSize: 14,
-    lineHeight: 21,
-    color: colors.textSecondary,
-  },
-  caption: {
-    fontFamily: 'Roboto',
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textSecondary,
-  },
+  fontHeading: type.h1.fontFamily,
+  fontBody: type.body.fontFamily,
+  eyebrow: type.eyebrow,
+  h1: type.h1,
+  h2: type.h2,
+  h3: type.h3,
+  body: type.body,
+  caption: type.caption,
 } as const;
 
 /**
@@ -118,7 +85,7 @@ export const components = {
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: 14,
-    fontFamily: 'Roboto',
+    fontFamily: type.body.fontFamily,
     fontSize: 14,
     color: colors.text,
   } as const,
@@ -130,24 +97,16 @@ export const components = {
     justifyContent: 'center',
   } as const,
   buttonText: {
-    fontFamily: 'Roboto',
-    fontSize: 15,
-    fontWeight: '700' as const,
+    ...type.button,
     color: '#fff',
   } as const,
   section: {
-    fontFamily: 'Roboto',
-    fontSize: 18,
-    fontWeight: '700' as const,
-    color: colors.text,
+    ...type.sectionTitle,
     marginTop: 26,
     marginBottom: 12,
   } as const,
   label: {
-    fontFamily: 'Roboto',
-    fontSize: 14,
-    fontWeight: '700' as const,
-    color: colors.text,
+    ...type.label,
     marginTop: 20,
     marginBottom: 8,
   } as const,

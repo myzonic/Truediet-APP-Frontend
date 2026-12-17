@@ -10,6 +10,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { addMeal, MealType } from '../../lib/track';
+import { FONT_ALIASES } from '../../theme/typography';
 
 interface FoodEntry {
   id: string;
@@ -247,33 +248,33 @@ export default function NutrientCalculatorScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
   totalsCard: { backgroundColor: colors.softGreen, borderRadius: radius.xl, padding: spacing.cardPadding, marginTop: spacing.xl },
-  totalsLabel: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: colors.green },
+  totalsLabel: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: colors.green },
   totalsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   totalItem: { flexBasis: '47%', flexGrow: 1, minWidth: 0, backgroundColor: colors.surface, borderRadius: radius.md, padding: 12, alignItems: 'center' },
-  totalVal: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.deepTeal },
-  totalKey: { fontFamily: 'Roboto', fontSize: 11, color: colors.textSecondary, marginTop: 2 },
+  totalVal: { fontFamily: FONT_ALIASES.encode[700], fontSize: 18, fontWeight: '700', color: colors.deepTeal },
+  totalKey: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 11, color: colors.textSecondary, marginTop: 2 },
   selectedSection: { marginTop: spacing.md },
-  section: { fontFamily: 'Roboto', fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
-  label: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.text, marginTop: spacing.md, marginBottom: spacing.sm },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.text, marginTop: spacing.md, marginBottom: spacing.sm },
   selectedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
-  foodName: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  foodMeta: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  foodName: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  foodMeta: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   searchBox: { minHeight: dimensions.inputHeight, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, gap: 8 },
-  searchInput: { flex: 1, fontFamily: 'Roboto', fontSize: 14, color: colors.text },
+  searchInput: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text },
   dbList: { marginTop: spacing.md, gap: 8 },
   dbRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, padding: 12 },
   plusBadge: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.softBlue, alignItems: 'center', justifyContent: 'center' },
   customCard: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, padding: spacing.cardPadding, gap: 10 },
   customGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  input: { minHeight: 44, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.background, paddingHorizontal: 12, fontFamily: 'Roboto', fontSize: 13.5, color: colors.text },
+  input: { minHeight: 44, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.background, paddingHorizontal: 12, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13.5, color: colors.text },
   secondaryBtn: { minHeight: 44, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center' },
-  secondaryBtnText: { fontFamily: 'Roboto', fontSize: 13.5, fontWeight: '700', color: colors.deepTeal },
+  secondaryBtnText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13.5, fontWeight: '700', color: colors.deepTeal },
   primary: { minHeight: dimensions.buttonHeight, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg },
-  primaryText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
+  primaryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
   disclaimer: { flexDirection: 'row', gap: 10, backgroundColor: colors.softBlue, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.xl, alignItems: 'flex-start' },
-  disclaimerText: { flex: 1, fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
+  disclaimerText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
 });

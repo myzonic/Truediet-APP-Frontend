@@ -17,6 +17,7 @@ import { BaseButton } from '../components/BaseButton';
 import { GoogleIcon } from '../components/GoogleIcon';
 import { Pill } from '../components/Pill';
 import { friendlyAuthError } from '../lib/auth-errors';
+import { FONT_ALIASES } from '../theme/typography';
 
 type RetryAction = { kind: 'save' | 'load'; userId: string };
 
@@ -727,7 +728,7 @@ const s = StyleSheet.create({
     width: '100%',
   },
   subtitle: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     lineHeight: 22,
     color: colors.textSecondary,
@@ -750,12 +751,13 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   modeTabText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[600],
     fontSize: 13,
     fontWeight: '600',
     color: colors.textSecondary,
   },
   modeTabTextActive: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.deepTeal,
     fontWeight: '700',
   },
@@ -765,7 +767,7 @@ const s = StyleSheet.create({
     gap: 10,
   },
   googleButtonText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700',
     color: colors.text,
@@ -782,7 +784,7 @@ const s = StyleSheet.create({
     color: '#B91C1C',
     fontSize: 13,
     lineHeight: 19,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
   },
   successBox: {
     backgroundColor: '#E7F6EE',
@@ -796,7 +798,7 @@ const s = StyleSheet.create({
     color: '#136C43',
     fontSize: 13,
     lineHeight: 19,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
   },
   verifyBox: {
     alignItems: 'center',
@@ -808,14 +810,14 @@ const s = StyleSheet.create({
     marginTop: spacing.md,
   },
   verifyTitle: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.pliant[700],
     fontSize: 19,
     fontWeight: '700',
     color: colors.text,
     marginTop: spacing.sm,
   },
   verifyText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     lineHeight: 20,
     color: colors.textSecondary,
@@ -823,11 +825,12 @@ const s = StyleSheet.create({
     textAlign: 'center',
   },
   verifyEmail: {
+    fontFamily: FONT_ALIASES.sofia[700],
     fontWeight: '700',
     color: colors.text,
   },
   verifyMsg: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     lineHeight: 18,
     color: '#136C43',
@@ -858,7 +861,7 @@ const s = StyleSheet.create({
     opacity: 0.55,
   },
   verifySecondaryText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 14,
     fontWeight: '700',
     color: colors.deepTeal,
@@ -874,7 +877,7 @@ const s = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   forgotText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 13,
     fontWeight: '700',
     color: colors.deepTeal,
@@ -883,7 +886,7 @@ const s = StyleSheet.create({
     color: '#136C43',
   },
   mismatchText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     color: colors.red,
     marginTop: spacing.xs,
@@ -909,7 +912,7 @@ const s = StyleSheet.create({
   },
   termsText: {
     flex: 1,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12.5,
     lineHeight: 18,
     color: colors.textSecondary,
@@ -926,7 +929,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.border,
   },
   dividerText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     color: colors.muted,
   },
@@ -934,7 +937,7 @@ const s = StyleSheet.create({
     marginTop: spacing.sm,
   },
   label: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 14,
     fontWeight: '700',
     color: colors.text,
@@ -957,7 +960,7 @@ const s = StyleSheet.create({
     minWidth: 0,
     minHeight: dimensions.inputHeight - 2,
     paddingVertical: 6,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
   },
@@ -977,7 +980,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   trustText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     lineHeight: 18,
     color: colors.deepTeal,
@@ -993,12 +996,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   benefitText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     color: colors.text,
   },
   skip: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 13,
     fontWeight: '700',
     textAlign: 'center',
@@ -1018,7 +1021,7 @@ const s = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700',
     color: '#fff',
@@ -1046,7 +1049,7 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: 14,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
   },

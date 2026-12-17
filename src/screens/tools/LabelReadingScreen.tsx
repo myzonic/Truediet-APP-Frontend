@@ -5,6 +5,7 @@ import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { useResponsiveContentStyle } from '../../theme/responsive';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const steps: [string, string][] = [
   ['Serving Size', 'Start by understanding the serving information so the rest of the label has context.'],
@@ -95,25 +96,25 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 20, paddingBottom: 48 },
   back: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center', alignItems: 'center', marginTop: 8, marginBottom: 20 },
-  eyebrow: { fontFamily: 'Roboto', color: colors.green, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
-  title: { fontFamily: 'Roboto', fontSize: 28, lineHeight: 36, fontWeight: '700', color: colors.text, marginTop: 6 },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], color: colors.green, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 28, lineHeight: 36, fontWeight: '700', color: colors.text, marginTop: 6 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
   mock: { backgroundColor: '#fff', borderWidth: 2, borderColor: colors.text, padding: 16, marginTop: 22, borderRadius: 8 },
-  fact: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '900', color: colors.text },
+  fact: { fontFamily: FONT_ALIASES.encode[400], fontSize: 26, fontWeight: '400', color: colors.text },
   thick: { height: 6, backgroundColor: colors.text, marginVertical: 7 },
   line: { height: 1, backgroundColor: colors.text, marginVertical: 6 },
-  mockText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '600', color: colors.text },
-  calories: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  caloriesValue: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '900', color: colors.text },
-  section: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 26, marginBottom: 12 },
+  mockText: { fontFamily: FONT_ALIASES.encode[600], fontSize: 13, fontWeight: '600', color: colors.text },
+  calories: { fontFamily: FONT_ALIASES.encode[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  caloriesValue: { fontFamily: FONT_ALIASES.encode[400], fontSize: 28, fontWeight: '400', color: colors.text },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 18, fontWeight: '700', color: colors.text, marginTop: 26, marginBottom: 12 },
   step: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 9 },
   stepOpen: { borderColor: colors.green, backgroundColor: colors.softGreen },
   stepHeader: { flexDirection: 'row', alignItems: 'center' },
   num: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.deepTeal, justifyContent: 'center', alignItems: 'center' },
-  numText: { fontFamily: 'Roboto', color: '#fff', fontWeight: '700', fontSize: 13 },
-  stepTitle: { fontFamily: 'Roboto', flex: 1, fontSize: 14.5, fontWeight: '700', color: colors.text, marginLeft: 12 },
-  stepText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 10, marginLeft: 42 },
+  numText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontWeight: '700', fontSize: 13 },
+  stepTitle: { fontFamily: FONT_ALIASES.chivo[700], flex: 1, fontSize: 14.5, fontWeight: '700', color: colors.text, marginLeft: 12 },
+  stepText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 10, marginLeft: 42 },
   final: { backgroundColor: colors.softBlue, borderRadius: 18, padding: 18, marginTop: 16 },
-  finalTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text },
-  finalText: { fontFamily: 'Roboto', fontSize: 12.5, lineHeight: 19, color: colors.textSecondary, marginTop: 5 },
+  finalTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 16, fontWeight: '700', color: colors.text },
+  finalText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12.5, lineHeight: 19, color: colors.textSecondary, marginTop: 5 },
 });

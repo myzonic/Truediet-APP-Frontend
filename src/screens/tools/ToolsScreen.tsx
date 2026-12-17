@@ -6,6 +6,7 @@ import { colors } from '../../theme/colors';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
+import { FONT_ALIASES } from '../../theme/typography';
 import {
   Activity,
   BookOpen,
@@ -83,14 +84,14 @@ export default function ToolsScreen({ navigation }: any) {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   eyebrow: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     color: colors.green,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.4,
   },
   subtitle: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     lineHeight: 21,
     color: colors.textSecondary,
@@ -124,13 +125,13 @@ const s = StyleSheet.create({
     marginRight: 8,
   },
   toolTitle: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 15,
     fontWeight: '700',
     color: colors.text,
   },
   toolDescription: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     lineHeight: 17,
     color: colors.textSecondary,

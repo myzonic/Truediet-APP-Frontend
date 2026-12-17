@@ -47,6 +47,7 @@ import { updateName } from '../../lib/auth-service';
 import { apiFetch } from '../../lib/api-client';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const GOALS = [
   'Lose weight',
@@ -2026,7 +2027,7 @@ export function ProfileHubScreen({ navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  error: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 19, color: colors.red, marginTop: spacing.sm },
+  error: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 19, color: colors.red, marginTop: spacing.sm },
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   kav: { flex: 1, width: '100%' },
   scroll: { width: '100%' },
@@ -2049,11 +2050,11 @@ const s = StyleSheet.create({
     marginTop: spacing.xs,
     marginBottom: spacing.xl,
   },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 26, lineHeight: 34, fontWeight: '700', color: colors.text, marginTop: 6 },
-  copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
-  section: { fontFamily: 'Roboto', fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
-  hint: { fontFamily: 'Roboto', fontSize: 13, color: colors.muted, marginTop: spacing.sm },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 26, lineHeight: 34, fontWeight: '700', color: colors.text, marginTop: 6 },
+  copy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  hint: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.muted, marginTop: spacing.sm },
   list: { marginTop: spacing.sm, gap: 10 },
   item: {
     minHeight: 72,
@@ -2076,8 +2077,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   itemCopy: { flex: 1, minWidth: 0 },
-  itemTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
-  itemSub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
+  itemTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 14.5, fontWeight: '700', color: colors.text },
+  itemSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
   removeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   retryLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 4 },
   card: {
@@ -2101,8 +2102,8 @@ const s = StyleSheet.create({
   fieldBlock: { marginTop: spacing.sm, marginBottom: spacing.xs },
   fieldRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: spacing.md },
   fieldCol: { flex: 1, minWidth: 96 },
-  label: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
-  valueText: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 22, color: colors.text, marginTop: 2 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
+  valueText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 15, lineHeight: 22, color: colors.text, marginTop: 2 },
   input: {
     minHeight: dimensions.inputHeight,
     paddingVertical: 12,
@@ -2111,7 +2112,7 @@ const s = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: 12,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
   },
@@ -2134,8 +2135,8 @@ const s = StyleSheet.create({
     padding: spacing.cardPadding,
     marginTop: spacing.xl,
   },
-  noticeText: { flex: 1, fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
-  saved: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.green, marginTop: spacing.sm, textAlign: 'center' },
+  noticeText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
+  saved: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.green, marginTop: spacing.sm, textAlign: 'center' },
   pwPanel: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -2156,7 +2157,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 16,
   },
   ctaDisabled: { opacity: 0.6 },
-  ctaText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff' },
+  ctaText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff' },
   ctaGhost: {
     minHeight: dimensions.buttonHeightSmall,
     paddingVertical: 12,
@@ -2168,7 +2169,7 @@ const s = StyleSheet.create({
     marginTop: spacing.sm,
     paddingHorizontal: 16,
   },
-  ctaGhostText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.deepTeal },
+  ctaGhostText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.deepTeal },
   authActions: { flexDirection: 'row', gap: 10, marginTop: spacing.md, width: '100%' },
   quickGrid: {
     flexDirection: 'row',
@@ -2184,8 +2185,8 @@ const s = StyleSheet.create({
     padding: spacing.cardPadding,
     gap: 4,
   },
-  quickCardTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 4 },
-  quickCardSub: { fontFamily: 'Roboto', fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
+  quickCardTitle: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 4 },
+  quickCardSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 11.5, lineHeight: 16, color: colors.textSecondary },
   package: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -2200,10 +2201,10 @@ const s = StyleSheet.create({
     gap: 10,
     flexWrap: 'wrap',
   },
-  packageName: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text, flex: 1, minWidth: 150 },
-  packagePrice: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.deepTeal },
-  packageFeature: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, marginTop: spacing.sm },
-  packageLink: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: spacing.sm },
+  packageName: { fontFamily: FONT_ALIASES.pliant[800], fontSize: 16, fontWeight: '800', color: colors.text, flex: 1, minWidth: 150 },
+  packagePrice: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 16, fontWeight: '700', color: colors.deepTeal },
+  packageFeature: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary, marginTop: spacing.sm },
+  packageLink: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: spacing.sm },
   priceCard: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -2214,11 +2215,11 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: spacing.xs },
-  checkText: { flex: 1, fontFamily: 'Roboto', fontSize: 14, color: colors.text },
+  checkText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl, gap: 8 },
-  emptyTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
+  emptyTitle: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 16, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
   emptyCopy: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     lineHeight: 19,
     color: colors.textSecondary,
@@ -2245,8 +2246,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: spacing.md,
   },
-  avatarText: { fontFamily: 'Roboto', fontSize: 26, fontWeight: '700', color: colors.deepTeal },
-  name: { fontFamily: 'Roboto', fontSize: 22, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  email: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, marginTop: spacing.xs, textAlign: 'center' },
-  version: { fontFamily: 'Roboto', fontSize: 11, color: colors.muted, textAlign: 'center', marginTop: spacing.xxl },
+  avatarText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 26, fontWeight: '700', color: colors.deepTeal },
+  name: { fontFamily: FONT_ALIASES.pliant[800], fontSize: 22, fontWeight: '800', color: colors.text, textAlign: 'center' },
+  email: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary, marginTop: spacing.xs, textAlign: 'center' },
+  version: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 11, color: colors.muted, textAlign: 'center', marginTop: spacing.xxl },
 });

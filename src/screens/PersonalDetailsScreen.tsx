@@ -6,6 +6,7 @@ import { useOnboarding } from '../context/OnboardingContext';
 import { AppNavigation } from '../navigation/AppNavigator';
 import { colors } from '../theme/colors';
 import { dimensions, radius, spacing } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 export default function PersonalDetailsScreen({ navigation }: { navigation: AppNavigation }) {
   const { data, updateData } = useOnboarding();
@@ -66,6 +67,7 @@ export default function PersonalDetailsScreen({ navigation }: { navigation: AppN
 
 const s = StyleSheet.create({
   label: {
+    fontFamily: FONT_ALIASES.sofia[700],
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
     color: colors.teal,
@@ -73,6 +75,7 @@ const s = StyleSheet.create({
     fontWeight: '700',
   },
   input: {
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     minHeight: dimensions.inputHeight,
     paddingVertical: 12,
     marginBottom: spacing.sm,
@@ -87,6 +90,7 @@ const s = StyleSheet.create({
     borderColor: colors.red,
   },
   error: {
+    fontFamily: FONT_ALIASES.sofia[500],
     marginBottom: spacing.sm,
     color: colors.red,
     fontSize: 12,

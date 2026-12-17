@@ -17,6 +17,7 @@ import { colors } from '../../theme/colors';
 import { useResponsiveContentStyle } from '../../theme/responsive';
 import { allArticles, searchArticles, LearnArticle, LearnTopic } from '../../lib/learnContent';
 import { loadContent, ContentSummary } from '../../lib/content';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 2;
@@ -326,9 +327,9 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 25,
   },
-  eyebrow: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
-  title: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 38, fontWeight: '700', color: colors.text, marginTop: 8 },
-  copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 9 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 30, lineHeight: 38, fontWeight: '700', color: colors.text, marginTop: 8 },
+  copy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 9 },
   search: {
     minHeight: 52,
     paddingVertical: 12,
@@ -341,11 +342,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 15,
     marginTop: 24,
   },
-  input: { flex: 1, marginLeft: 10, fontFamily: 'Roboto', fontSize: 14, color: colors.text, minHeight: 28 },
-  hint: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 18 },
+  input: { flex: 1, marginLeft: 10, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text, minHeight: 28 },
+  hint: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 18 },
   state: { alignItems: 'center', marginTop: 32 },
   section: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 13,
     fontWeight: '700',
     color: colors.textSecondary,
@@ -353,7 +354,7 @@ const s = StyleSheet.create({
     marginBottom: 14,
     letterSpacing: 0.4,
   },
-  empty: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 26 },
+  empty: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 26 },
   errorBox: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -362,9 +363,9 @@ const s = StyleSheet.create({
     padding: 16,
     marginTop: 20,
   },
-  errorText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+  errorText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary },
   retry: { minHeight: 44, justifyContent: 'center', marginTop: 4, alignSelf: 'flex-start' },
-  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  retryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   list: { marginTop: 18 },
   card: {
     backgroundColor: colors.surface,
@@ -377,8 +378,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   cardText: { flex: 1, marginRight: 10 },
-  label: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 9, letterSpacing: 1.1, fontWeight: '700' },
-  cardTitle: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.text, marginTop: 6 },
-  cardSummary: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 5 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], color: colors.greenInk, fontSize: 9, letterSpacing: 1.1, fontWeight: '700' },
+  cardTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.text, marginTop: 6 },
+  cardSummary: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 5 },
   pressed: { opacity: 0.82 },
 });

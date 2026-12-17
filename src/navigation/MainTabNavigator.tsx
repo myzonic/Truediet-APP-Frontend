@@ -10,6 +10,7 @@ import ToolsScreen from '../screens/tools/ToolsScreen';
 import { ProfileHubScreen } from '../screens/profile/ProfileScreens';
 import { colors } from '../theme/colors';
 import { useLayoutMetrics } from '../theme/responsive';
+import { FONT_ALIASES } from '../theme/typography';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const icons = {
@@ -55,7 +56,7 @@ export default function MainTabNavigator() {
           paddingVertical: 0,
         },
         tabBarLabelStyle: {
-          fontFamily: 'Roboto',
+          fontFamily: FONT_ALIASES.sofia[600],
           fontSize: 11,
           lineHeight: 14,
           fontWeight: '600',

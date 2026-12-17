@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronRight } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
 import { useResponsiveContentStyle } from '../../theme/responsive';
 import { loadTopics, LearnArticle } from '../../lib/contentLibrary';
+import { FONT_ALIASES } from '../../theme/typography';
 
 export default function TopicScreen({ navigation, route }: any) {
   const title = route.params?.title || route.params?.category || 'Nutrition Basics';
@@ -123,21 +124,21 @@ const s = StyleSheet.create({
   safe: { flex: 1, width: '100%', backgroundColor: colors.softBlue, alignItems: 'center' },
   content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 24, paddingBottom: 40, backgroundColor: colors.background },
   back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 25 },
-  eyebrow: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
-  title: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 38, fontWeight: '700', color: colors.text, marginTop: 8 },
-  copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 9 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 30, lineHeight: 38, fontWeight: '700', color: colors.text, marginTop: 8 },
+  copy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 22, color: colors.textSecondary, marginTop: 9 },
   state: { alignItems: 'center', marginTop: 26 },
-  stateText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 10 },
-  section: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.textSecondary, marginTop: 26, marginBottom: 14, letterSpacing: 0.4 },
+  stateText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 10 },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 13, fontWeight: '700', color: colors.textSecondary, marginTop: 26, marginBottom: 14, letterSpacing: 0.4 },
   card: { backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 18, marginBottom: 12 },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  readTime: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, letterSpacing: 1.1, fontWeight: '700' },
-  cardTitle: { fontFamily: 'Roboto', fontSize: 17, lineHeight: 24, fontWeight: '700', color: colors.text, marginTop: 10 },
-  cardSummary: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 7 },
+  readTime: { fontFamily: FONT_ALIASES.sofia[700], color: colors.greenInk, fontSize: 10, letterSpacing: 1.1, fontWeight: '700' },
+  cardTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 17, lineHeight: 24, fontWeight: '700', color: colors.text, marginTop: 10 },
+  cardSummary: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 7 },
   empty: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 22 },
-  emptyTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text },
-  emptyText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 7 },
+  emptyTitle: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 16, fontWeight: '700', color: colors.text },
+  emptyText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary, marginTop: 7 },
   retry: { minHeight: 44, justifyContent: 'center', marginTop: 4, paddingHorizontal: 10, alignSelf: 'flex-start' },
-  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  retryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   pressed: { opacity: 0.82 },
 });

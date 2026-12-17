@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { colors } from '../theme/colors';
 import { dimensions, radius, spacing } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 export default function OptionCard({ label, selected, onPress, multiple = false }: { label: string; selected: boolean; onPress: () => void; multiple?: boolean }) {
   return (
@@ -46,6 +47,7 @@ const styles = StyleSheet.create({
     opacity: 0.82,
   },
   label: {
+    fontFamily: FONT_ALIASES.sofia[500],
     flex: 1,
     minWidth: 0,
     color: colors.text,
@@ -54,6 +56,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   selectedLabel: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.deepTeal,
     fontWeight: '700',
   },

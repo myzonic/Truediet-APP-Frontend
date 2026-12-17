@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react-native';
 import { colors } from '../theme/colors';
 import { dimensions, radius, spacing } from '../theme/tokens';
 import { useLayoutMetrics } from '../theme/responsive';
+import { FONT_ALIASES } from '../theme/typography';
 
 export interface ScreenHeaderProps {
   title: string;
@@ -107,7 +108,7 @@ const s = StyleSheet.create({
     minWidth: 0,
   },
   eyebrow: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 10,
     fontWeight: '700' as const,
     letterSpacing: 1.4,
@@ -115,18 +116,19 @@ const s = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontWeight: '700' as const,
     color: colors.text,
     flexShrink: 1,
   },
   titleSection: {
+    fontFamily: FONT_ALIASES.chivo[700], fontWeight: '700',
     fontSize: 18,
     lineHeight: 24,
     flexShrink: 1,
   },
   subtitle: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     lineHeight: 21,
     color: colors.textSecondary,
@@ -143,7 +145,7 @@ const s = StyleSheet.create({
   },
   actionPressed: { opacity: 0.78 },
   actionText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 13,
     fontWeight: '700' as const,
     color: colors.deepTeal,

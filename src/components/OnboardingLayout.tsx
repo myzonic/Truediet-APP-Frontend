@@ -5,7 +5,7 @@ import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
 import { colors } from '../theme/colors';
 import { useLayoutMetrics } from '../theme/responsive';
-import { typography } from '../theme/typography';
+import { FONT_ALIASES } from '../theme/typography';
 import { dimensions, radius, spacing } from '../theme/tokens';
 
 export default function OnboardingLayout({
@@ -97,18 +97,18 @@ const s = StyleSheet.create({
   brand: { width: 94, height: 38 },
   progress: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   progressText: { flexDirection: 'row', justifyContent: 'space-between' },
-  step: { fontFamily: typography.accent, fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.green },
+  step: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: colors.green },
   track: { marginTop: spacing.sm, height: 7, backgroundColor: '#E5EEEE', borderRadius: radius.sm, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.green, borderRadius: radius.sm },
   content: { width: '100%', padding: spacing.md, paddingBottom: spacing.sm },
-  title: { fontFamily: typography.display, fontSize: 30, lineHeight: 35, fontWeight: '700', color: colors.deepTeal },
-  subtitle: { fontFamily: typography.ui, marginTop: spacing.sm, color: colors.textSecondary, fontSize: 15, lineHeight: 22, fontWeight: '400' },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 30, lineHeight: 35, fontWeight: '700', color: colors.deepTeal },
+  subtitle: { fontFamily: FONT_ALIASES.sofia['400 italic'], fontStyle: 'italic' as const, marginTop: spacing.sm, color: colors.textSecondary, fontSize: 15, lineHeight: 22, fontWeight: '400' },
   options: { marginTop: spacing.lg },
   footer: { padding: spacing.md, paddingTop: spacing.sm },
   trust: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
-  trustText: { fontFamily: typography.ui, fontSize: 12, fontWeight: '500', color: colors.deepTeal },
+  trustText: { fontFamily: FONT_ALIASES.sofia[500], fontSize: 12, fontWeight: '500', color: colors.deepTeal },
   button: { minHeight: dimensions.buttonHeight, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: typography.ui, color: '#fff', fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  buttonText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.82 },
 });

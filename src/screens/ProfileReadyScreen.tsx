@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, ChevronRight, HeartPulse, Leaf, ShieldCheck, T
 import { CONTENT_MAX_WIDTH } from '../theme/layout';
 import { colors } from '../theme/colors';
 import { useLayoutMetrics } from '../theme/responsive';
-import { typography } from '../theme/typography';
+import { FONT_ALIASES } from '../theme/typography';
 import { dimensions, radius, spacing } from '../theme/tokens';
 import { useOnboarding } from '../context/OnboardingContext';
 import { AppNavigation } from '../navigation/AppNavigator';
@@ -147,30 +147,30 @@ const s = StyleSheet.create({
   heroCompact: { marginTop: spacing.md },
   badge: { width: 78, height: 78, borderRadius: 39, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' },
   badgeCompact: { width: 66, height: 66, borderRadius: 33 },
-  completeLabel: { marginTop: spacing.md, fontFamily: typography.accent, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, color: colors.green },
+  completeLabel: { marginTop: spacing.md, fontFamily: FONT_ALIASES.chivo[700], fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: colors.green },
   completeLabelCompact: { marginTop: spacing.sm },
-  title: { marginTop: spacing.sm, fontFamily: typography.display, fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.deepTeal, textAlign: 'center' },
-  titleCompact: { fontSize: 25, lineHeight: 31 },
-  copy: { marginTop: spacing.md, maxWidth: 360, fontFamily: typography.ui, fontSize: 15, lineHeight: 22, color: colors.textSecondary, textAlign: 'center' },
-  copyCompact: { fontSize: 14, lineHeight: 20 },
+  title: { marginTop: spacing.sm, fontFamily: FONT_ALIASES.pliant[800], fontSize: 28, lineHeight: 34, fontWeight: '800', color: colors.deepTeal, textAlign: 'center' },
+  titleCompact: { fontFamily: FONT_ALIASES.pliant[800], fontSize: 25, lineHeight: 31, fontWeight: '800' },
+  copy: { marginTop: spacing.md, maxWidth: 360, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 15, lineHeight: 22, color: colors.textSecondary, textAlign: 'center' },
+  copyCompact: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 20 },
   progressSection: { marginTop: spacing.xl },
   progressSectionCompact: { marginTop: spacing.lg },
   progressText: { flexDirection: 'row', justifyContent: 'space-between' },
-  progressLabel: { fontFamily: typography.accent, fontSize: 11, fontWeight: '700', color: colors.green },
+  progressLabel: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 11, fontWeight: '700', color: colors.green },
   track: { marginTop: spacing.sm, height: 7, borderRadius: radius.sm, backgroundColor: '#EDF1F1', overflow: 'hidden' },
   fill: { width: '100%', height: '100%', backgroundColor: colors.green, borderRadius: radius.sm },
-  section: { marginTop: spacing.xl, marginBottom: spacing.sm, fontFamily: typography.display, fontSize: 19, fontWeight: '800', color: colors.deepTeal },
-  sectionCompact: { marginTop: spacing.lg, fontSize: 17 },
+  section: { marginTop: spacing.xl, marginBottom: spacing.sm, fontFamily: FONT_ALIASES.chivo[700], fontSize: 19, fontWeight: '700', color: colors.deepTeal },
+  sectionCompact: { marginTop: spacing.lg, fontFamily: FONT_ALIASES.chivo[700], fontSize: 17, fontWeight: '700' },
   row: { marginTop: spacing.sm, padding: 15, borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.offWhite, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   iconWrap: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, minWidth: 0 },
-  rowLabel: { fontFamily: typography.ui, fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
-  rowValue: { marginTop: 3, fontFamily: typography.ui, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.charcoal },
+  rowLabel: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
+  rowValue: { marginTop: 3, fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.charcoal },
   footer: { marginTop: spacing.xl, paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.border },
   footerCompact: { marginTop: spacing.lg, paddingTop: spacing.md },
   trust: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, marginBottom: spacing.md },
-  trustText: { fontFamily: typography.ui, fontSize: 12, fontWeight: '500', color: colors.deepTeal },
+  trustText: { fontFamily: FONT_ALIASES.sofia[500], fontSize: 12, fontWeight: '500', color: colors.deepTeal },
   button: { minHeight: dimensions.buttonHeight, borderRadius: radius.lg, backgroundColor: colors.deepTeal, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  buttonText: { fontFamily: typography.ui, color: '#fff', fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  buttonText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   pressed: { opacity: 0.82 },
 });

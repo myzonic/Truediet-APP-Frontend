@@ -12,8 +12,9 @@ import { recipes, Recipe } from '../../lib/recipeContent';
 import { loadRecipes, loadRecipesWithStatus } from '../../lib/contentLibrary';
 import { loadSavedContent, saveContent, unsaveContent } from '../../lib/content';
 import { isSpeechSupported, startSpeechRecording, pauseSpeechRecording, resumeSpeechRecording, stopSpeechAndTranscribeFull, parseFoodTranscript, cancelSpeech, ProposedFoodItem } from '../../lib/speech';
-import { createCalBooking, getCalAvailableSlots, getCalConfig, type CalBookingResult, type CalConfig } from '../../lib/cal';
+import { canShowMeetingUrl, createCalBooking, getCalAvailableSlots, getCalConfig, normalizeCalPhone, selectCalConsultation, type CalBookingResult, type CalConfig } from '../../lib/cal';
 import { cancelAppointment, loadAppointment, saveAppointment } from '../../lib/appointments';
+import { FONT_ALIASES } from '../../theme/typography';
 
 
 function Shell({children,navigation}:{children:React.ReactNode;navigation:any}){const {contentWidth,horizontalPadding}=useLayoutMetrics();return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={[s.content,{maxWidth:contentWidth,paddingHorizontal:horizontalPadding}]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8}><ArrowLeft size={22} color={colors.text}/></Pressable>{children}</ScrollView></SafeAreaView>}
@@ -245,8 +246,8 @@ export function RecipeDetailScreen({navigation,route}:any){
       ?recipe.steps.map((x,index)=><View key={`${x}-${index}`} style={s.step}><Text style={s.stepNumber}>{index+1}</Text><Text style={s.stepText}>{x}</Text></View>)
       :<Text style={s.copy}>Method details are not available for this recipe.</Text>}
     {recipe.tip?.trim()?<View style={{backgroundColor:colors.softGreen,borderRadius:16,padding:16,marginTop:20}}>
-      <Text style={{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.2,color:colors.green}}>TIP</Text>
-      <Text style={{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.text,marginTop:6}}>{recipe.tip}</Text>
+      <Text style={{fontFamily:FONT_ALIASES.sofia[700],fontSize:10,fontWeight:'700',letterSpacing:1.2,color:colors.green}}>TIP</Text>
+      <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:20,color:colors.text,marginTop:6}}>{recipe.tip}</Text>
     </View>:null}
     <Pressable
       style={({pressed})=>[s.primary,saved&&{backgroundColor:colors.softGreen,borderWidth:1,borderColor:colors.green},saving&&{opacity:0.6},pressed&&!saving&&s.cardPressed]}
@@ -526,7 +527,7 @@ export function VoiceFoodLogScreen({navigation}:any){
             accessibilityRole="button"
             accessibilityLabel="Analyze food items from transcript"
           >
-            <Text style={{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal}}>Analyze Items →</Text>
+            <Text style={{fontFamily:FONT_ALIASES.sofia[700],fontSize:12,fontWeight:'700',color:colors.deepTeal}}>Analyze Items →</Text>
           </Pressable>
         ):null}
       </View>
@@ -578,11 +579,11 @@ export function VoiceFoodLogScreen({navigation}:any){
               </Pressable>
             </View>
             {it.calories!=null?(
-              <Text style={{fontFamily:'Roboto',fontSize:11.5,color:colors.green}}>
+              <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11.5,color:colors.green}}>
                 Reference nutrition: {[it.calories!=null&&`${it.calories} kcal`,it.protein!=null&&`${it.protein}g protein`,it.carbs!=null&&`${it.carbs}g carbs`,it.fat!=null&&`${it.fat}g fat`].filter(Boolean).join(' · ')}
               </Text>
             ):(
-              <Text style={{fontFamily:'Roboto',fontSize:11.5,color:colors.orange}}>
+              <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11.5,color:colors.orange}}>
                 Uncertain nutrition match — verify item name & quantity above (no fabricated nutrition values added).
               </Text>
             )}
@@ -634,7 +635,7 @@ export function VoiceFoodLogScreen({navigation}:any){
         <Text style={s.section} accessibilityRole="header">Recent Voice Food Logs</Text>
         {history.slice(0,5).map((h)=>(
           <View key={h.id} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:10,borderBottomWidth:1,borderBottomColor:colors.border}}>
-            <Text style={{flex:1,fontFamily:'Roboto',fontSize:13,color:colors.text,marginRight:10}}>{h.text}</Text>
+            <Text style={{flex:1,fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,color:colors.text,marginRight:10}}>{h.text}</Text>
             <Pressable
               onPress={()=>deleteHistoryItem(h.id)}
               style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}
@@ -728,6 +729,8 @@ export function DietitianScreen({navigation}:any){
 }
 export function TelehealthScreen({navigation}:any){
   const [visitType, setVisitType] = useState<'video'|'phone'>('video');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [calConfig, setCalConfig] = useState<CalConfig|null>(null);
   // Availability starts in a loading state so the screen never looks empty
   // while the scheduling configuration is still resolving.
@@ -741,6 +744,8 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
   const deviceTz=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'your local time';}catch{return 'your local time';}})();
   const [booking, setBooking] = useState(false);
   const bookingRef = useRef(false);
+  const normalizedPhone = normalizeCalPhone(phoneNumber);
+  const phoneReady = visitType !== 'phone' || Boolean(normalizedPhone);
   const { isCompact, columnsFor, gridItemWidth, gutter } = useLayoutMetrics();
   const visitCols = isCompact ? 1 : columnsFor(2, 140);
   const visitWidth = gridItemWidth(visitCols);
@@ -756,7 +761,7 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
   },[reloadKey]);
 
   // Video and phone consultations may be different Cal.com event types, so
-  // availability is refetched whenever the format changes.
+  // availability is refetched whenever the format or retry key changes.
   useEffect(()=>{
     if(!calConfig) return;
     if(!calConfig.configured){
@@ -773,13 +778,21 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
       setSlotOptions([]);
       setChoice('');
       try{
-        const consultation=calConfig.consultations?.[visitType==='phone'?'phone':'video'];
-        const eventTypeId=consultation?.eventTypeId||calConfig.eventTypeId;
+        const consultation=selectCalConsultation(calConfig,visitType);
+        if(!consultation){
+          setSlotsError(`${visitType==='phone'?'Phone':'Video'} consultations are not configured yet. Please contact support.`);
+          return;
+        }
         const now=new Date();
         const toDate=new Date();
         toDate.setDate(toDate.getDate()+14);
 
-        const slotData=await getCalAvailableSlots(now.toISOString(),toDate.toISOString(),eventTypeId);
+        const slotData=await getCalAvailableSlots(
+          now.toISOString(),
+          toDate.toISOString(),
+          consultation.eventTypeId,
+          consultation.visitType
+        );
         if(!active) return;
 
         const flat:{key:string;label:string;iso:string}[]=[];
@@ -808,12 +821,17 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
       }
     })();
     return ()=>{active=false;};
-  },[calConfig,visitType]);
+  },[calConfig,visitType,reloadKey]);
 
 const request=async()=>{
     // The ref blocks a second tap that lands before React re-renders the
     // disabled button, so one visit can never be booked twice.
     if(bookingRef.current||!choice) return;
+    if(visitType==='phone'&&!normalizedPhone){
+      setPhoneError('Enter your phone number with country code, for example +1 555 123 4567.');
+      Alert.alert('Phone number required','A valid phone number with country code is required for a phone consultation.');
+      return;
+    }
     bookingRef.current=true;
     setBooking(true);
 
@@ -824,18 +842,22 @@ const request=async()=>{
     try{
       // 1. Reserve the calendar slot first, so the video room can be named after it.
       let calBooking:CalBookingResult|null=null;
-      if(calConfig?.configured){
+      const consultation=calConfig?.configured?selectCalConsultation(calConfig,visitType):null;
+      if(consultation){
         try{
-          const consultation=calConfig.consultations?.[visitType==='phone'?'phone':'video'];
           calBooking=await createCalBooking({
-            eventTypeId:consultation?.eventTypeId||calConfig.eventTypeId,
+            visitType:consultation.visitType,
+            eventTypeId:consultation.eventTypeId,
             start,
             timeZone:deviceTz,
             notes:`${visitType==='phone'?'Phone consultation':'HD Video consultation'} via True Diet Telehealth.`,
+            phoneNumber:visitType==='phone'?normalizedPhone||undefined:undefined,
           });
         }catch(e:any){
           bookingNotice=e?.message||'Unable to schedule via live calendar. Your request has been logged offline.';
         }
+      }else if(calConfig?.configured){
+        bookingNotice=`${visitType==='phone'?'Phone':'Video'} consultations are not configured yet. Your request has been logged offline.`;
       }
 
       const appointment={
@@ -843,7 +865,8 @@ const request=async()=>{
         visitType,
         isoStart:start,
         bookingId:calBooking?.id,
-        meetingUrl:calBooking?.meetingUrl,
+        meetingUrl:canShowMeetingUrl(visitType,calBooking?.meetingUrl)?calBooking?.meetingUrl:null,
+        phoneNumber:visitType==='phone'?normalizedPhone||undefined:undefined,
       };
 
       // The appointment is stored in the database so it is available on any
@@ -905,8 +928,8 @@ const request=async()=>{
             <Video size={24} color={visitType==='video'?colors.deepTeal:colors.muted}/>
             {visitType==='video'&&<CheckCircle2 size={18} color={colors.green}/>}
           </View>
-          <Text style={{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text,marginTop:10}}>Video Visit</Text>
-          <Text style={{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3}}>Face-to-face consultation via secure video</Text>
+          <Text style={{fontFamily:FONT_ALIASES.sofia[700],fontSize:15,fontWeight:'700',color:colors.text,marginTop:10}}>Video Visit</Text>
+          <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,color:colors.textSecondary,marginTop:3}}>Face-to-face consultation via secure video</Text>
         </Pressable>
 
         <Pressable
@@ -920,8 +943,8 @@ const request=async()=>{
             <Phone size={22} color={visitType==='phone'?colors.deepTeal:colors.muted}/>
             {visitType==='phone'&&<CheckCircle2 size={18} color={colors.green}/>}
           </View>
-          <Text style={{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text,marginTop:10}}>Phone Call</Text>
-          <Text style={{fontFamily:'Roboto',fontSize:12,color:colors.textSecondary,marginTop:3}}>Direct voice consultation to your phone</Text>
+          <Text style={{fontFamily:FONT_ALIASES.sofia[700],fontSize:15,fontWeight:'700',color:colors.text,marginTop:10}}>Phone Call</Text>
+          <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,color:colors.textSecondary,marginTop:3}}>Direct voice consultation to your phone</Text>
         </Pressable>
       </View>
 
@@ -932,6 +955,27 @@ const request=async()=>{
           <Text style={s.desc}>15 minutes · One-on-one with Maureen, Registered Dietitian</Text>
         </View>
       </View>
+
+      {visitType==='phone'?(
+        <View style={{marginTop:16}}>
+          <Text style={[s.label,{marginTop:0,marginBottom:4}]}>Phone number for your call</Text>
+          <Text style={s.desc}>Include your country code so Maureen can reach you directly.</Text>
+          <TextInput
+            style={s.phoneInput}
+            value={phoneNumber}
+            onChangeText={(value)=>{setPhoneNumber(value);setPhoneError('');}}
+            placeholder="+1 555 123 4567"
+            placeholderTextColor={colors.muted}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            accessibilityLabel="Phone number with country code"
+          />
+          {phoneError?(
+            <Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.red,marginTop:6}} accessibilityRole="alert">{phoneError}</Text>
+          ):null}
+        </View>
+      ):null}
 
       <Text style={s.label}>Select an available time</Text>
 
@@ -994,18 +1038,22 @@ const request=async()=>{
       </View>
 
       <Pressable
-        style={({pressed})=>[s.primary,(booking||!choice)&&{opacity:0.5},pressed&&!booking&&choice&&s.cardPressed]}
-        disabled={booking||!choice}
+        style={({pressed})=>[s.primary,(booking||!choice||!phoneReady)&&{opacity:0.5},pressed&&!booking&&choice&&phoneReady&&s.cardPressed]}
+        disabled={booking||!choice||!phoneReady}
         onPress={request}
         accessibilityRole="button"
         accessibilityLabel={booking?'Confirming appointment':'Confirm Appointment'}
-        accessibilityState={{disabled:booking||!choice,busy:booking}}
+        accessibilityState={{disabled:booking||!choice||!phoneReady,busy:booking}}
       >
         <Text style={s.primaryText}>{booking?'Confirming Appointment…':'Confirm Appointment'}</Text>
       </Pressable>
 
       <Pressable
-        onPress={()=>navigation.navigate('AppointmentDetail',{slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,visitType})}
+        onPress={()=>navigation.navigate('AppointmentDetail',{
+          slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,
+          visitType,
+          phoneNumber:visitType==='phone'?normalizedPhone||undefined:undefined,
+        })}
         style={{minHeight:44,justifyContent:'center',marginTop:8}}
         accessibilityRole="button"
         accessibilityLabel="View appointment details"
@@ -1017,5 +1065,5 @@ const request=async()=>{
     </Shell>
   );
 }
-const s=StyleSheet.create({loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:16},hint:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},missingCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20,alignItems:'stretch'},retry:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:16,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,marginTop:14},retryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal},offlineNote:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,backgroundColor:colors.softBlue,borderRadius:14,paddingHorizontal:14,paddingVertical:10,marginTop:16},offlineText:{flex:1,minWidth:0,fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary},offlineAction:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal},offlineActionTap:{minHeight:44,justifyContent:'center'},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20},emptyTitle:{fontFamily:'Roboto',fontSize:16,fontWeight:'700',color:colors.text,textAlign:'center'},emptyCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},cardPressed:{opacity:0.9},dayHeader:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.textSecondary,letterSpacing:.3,marginTop:6,marginBottom:8},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},notice:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:16,alignItems:'flex-start'},noticeText:{flex:1,fontFamily:'Roboto',fontSize:13,lineHeight:19,color:colors.textSecondary},safe:{flex:1,backgroundColor:colors.background,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:48},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginTop:8,marginBottom:25},eyebrow:{fontFamily:'Roboto',fontSize:10,fontWeight:'700',letterSpacing:1.4,color:colors.green},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:26,gap:12},card:{minHeight:116,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:14,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center'},recipeArt:{width:58,height:58,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:colors.softGreen},cardCopy:{flex:1,marginHorizontal:12},cardTitle:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:colors.text},meta:{fontFamily:'Roboto',fontSize:11,color:colors.green,marginTop:4},desc:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:5},hero:{height:152,borderRadius:22,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginTop:23},section:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text,marginTop:28,marginBottom:8},step:{flexDirection:'row',alignItems:'center',marginTop:11},stepNumber:{fontFamily:'Roboto',width:26,minHeight:26,borderRadius:13,textAlign:'center',textAlignVertical:'center',paddingTop:0,fontSize:12,lineHeight:24,backgroundColor:colors.deepTeal,color:'#fff',fontWeight:'700'},stepText:{fontFamily:'Roboto',fontSize:14,color:colors.text,marginLeft:11},primary:{minHeight:56,paddingVertical:12,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,marginTop:28,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},primaryText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},recordTouch:{alignSelf:'center',alignItems:'center',marginTop:24},recordTouchPressed:{opacity:0.85},micWrap:{alignItems:'center',padding:7,borderRadius:60,borderWidth:2,borderColor:'transparent'},micWrapOn:{borderColor:'#F3B4B4'},mic:{width:84,height:84,borderRadius:42,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',shadowColor:'#0B3B36',shadowOpacity:0.2,shadowRadius:12,shadowOffset:{width:0,height:6},elevation:4},micOn:{backgroundColor:colors.red},micLabel:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.text,marginTop:12,textAlign:'center'},recTimer:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.green,marginTop:5,textAlign:'center'},progressWrap:{alignSelf:'stretch',marginTop:14,alignItems:'center'},progressTrack:{width:'70%',height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'},progressFill:{height:6,borderRadius:3,backgroundColor:colors.green},progressText:{fontFamily:'Roboto',fontSize:11,color:colors.textSecondary,marginTop:8,textAlign:'center'},transcript:{minHeight:105,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:17,backgroundColor:colors.surface,marginTop:23},transcriptLabel:{fontFamily:'Roboto',fontSize:9,fontWeight:'700',letterSpacing:1.1,color:colors.green},transcriptText:{fontFamily:'Roboto',fontSize:14,lineHeight:21,color:colors.text,marginTop:8},apiNote:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:14,marginTop:14},apiCopy:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.deepTeal,flex:1},secure:{flexDirection:'row',gap:12,backgroundColor:colors.softGreen,padding:16,borderRadius:18,marginTop:26},secureBody:{flex:1,minWidth:0},label:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,marginTop:24,marginBottom:8},textArea:{minHeight:128,borderWidth:1,borderColor:colors.border,borderRadius:17,padding:15,textAlignVertical:'top',fontFamily:'Roboto',fontSize:14,color:colors.text,backgroundColor:colors.surface},sent:{fontFamily:'Roboto',fontSize:12,color:colors.green,marginTop:10},visit:{flexDirection:'row',gap:13,backgroundColor:colors.softBlue,borderRadius:19,padding:17,marginTop:26},slot:{minHeight:54,paddingVertical:10,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center',paddingHorizontal:16,gap:12,marginBottom:10},slotActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},slotText:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},slotTextActive:{color:'#fff'},disabled:{backgroundColor:colors.muted}});
+const s=StyleSheet.create({loadingRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:16},hint: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.textSecondary},missingCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20,alignItems:'stretch'},retry:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:16,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,marginTop:14},retryText: {fontFamily: FONT_ALIASES.sofia[700],fontSize:13,fontWeight:'700',color:colors.deepTeal},offlineNote:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,backgroundColor:colors.softBlue,borderRadius:14,paddingHorizontal:14,paddingVertical:10,marginTop:16},offlineText: {flex:1,minWidth:0,fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.textSecondary},offlineAction: {fontFamily: FONT_ALIASES.sofia[700],fontSize:12,fontWeight:'700',color:colors.deepTeal},offlineActionTap:{minHeight:44,justifyContent:'center'},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:24,marginTop:20},emptyTitle: {fontFamily: FONT_ALIASES.pliant[700],fontSize:16,fontWeight:'700',color:colors.text,textAlign:'center'},emptyCopy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:20,color:colors.textSecondary,textAlign:'center',marginTop:8},cardPressed:{opacity:0.9},dayHeader: {fontFamily: FONT_ALIASES.chivo[700],fontSize:13,fontWeight:'700',color:colors.textSecondary,letterSpacing:.3,marginTop:6,marginBottom:8},chips:{flexDirection:'row',flexWrap:'wrap',gap:8},notice:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:16,alignItems:'flex-start'},noticeText: {flex:1,fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:19,color:colors.textSecondary},safe:{flex:1,backgroundColor:colors.background,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,alignSelf:'center',padding:24,paddingBottom:48},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginTop:8,marginBottom:25},eyebrow: {fontFamily: FONT_ALIASES.chivo[700],fontSize:10,fontWeight:'700',letterSpacing:1.4,color:colors.green},title: {fontFamily: FONT_ALIASES.pliant[700],fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:26,gap:12},card:{minHeight:116,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:14,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center'},recipeArt:{width:58,height:58,borderRadius:18,alignItems:'center',justifyContent:'center',backgroundColor:colors.softGreen},cardCopy:{flex:1,marginHorizontal:12},cardTitle: {fontFamily: FONT_ALIASES.chivo[700],fontSize:15,fontWeight:'700',color:colors.text},meta: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,color:colors.green,marginTop:4},desc: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,lineHeight:16,color:colors.textSecondary,marginTop:5},hero:{height:152,borderRadius:22,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginTop:23},section: {fontFamily: FONT_ALIASES.chivo[700],fontSize:20,fontWeight:'700',color:colors.text,marginTop:28,marginBottom:8},step:{flexDirection:'row',alignItems:'center',marginTop:11},stepNumber: {fontFamily: FONT_ALIASES.encode[700],width:26,minHeight:26,borderRadius:13,textAlign:'center',textAlignVertical:'center',paddingTop:0,fontSize:12,lineHeight:24,backgroundColor:colors.deepTeal,color:'#fff',fontWeight:'700'},stepText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,color:colors.text,marginLeft:11},primary:{minHeight:56,paddingVertical:12,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,marginTop:28,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},primaryText: {fontFamily: FONT_ALIASES.sofia[700],fontSize:15,fontWeight:'700',color:'#fff',flexShrink:1,textAlign:'center'},recordTouch:{alignSelf:'center',alignItems:'center',marginTop:24},recordTouchPressed:{opacity:0.85},micWrap:{alignItems:'center',padding:7,borderRadius:60,borderWidth:2,borderColor:'transparent'},micWrapOn:{borderColor:'#F3B4B4'},mic:{width:84,height:84,borderRadius:42,backgroundColor:colors.deepTeal,alignItems:'center',justifyContent:'center',shadowColor:'#0B3B36',shadowOpacity:0.2,shadowRadius:12,shadowOffset:{width:0,height:6},elevation:4},micOn:{backgroundColor:colors.red},micLabel: {fontFamily: FONT_ALIASES.chivo[700],fontSize:13,fontWeight:'700',color:colors.text,marginTop:12,textAlign:'center'},recTimer: {fontFamily: FONT_ALIASES.encode[700],fontSize:12,fontWeight:'700',color:colors.green,marginTop:5,textAlign:'center'},progressWrap:{alignSelf:'stretch',marginTop:14,alignItems:'center'},progressTrack:{width:'70%',height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'},progressFill:{height:6,borderRadius:3,backgroundColor:colors.green},progressText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,color:colors.textSecondary,marginTop:8,textAlign:'center'},transcript:{minHeight:105,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:17,backgroundColor:colors.surface,marginTop:23},transcriptLabel: {fontFamily: FONT_ALIASES.chivo[700],fontSize:9,fontWeight:'700',letterSpacing:1.1,color:colors.green},transcriptText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,lineHeight:21,color:colors.text,marginTop:8},apiNote:{flexDirection:'row',gap:10,backgroundColor:colors.softBlue,borderRadius:16,padding:14,marginTop:14},apiCopy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.deepTeal,flex:1},secure:{flexDirection:'row',gap:12,backgroundColor:colors.softGreen,padding:16,borderRadius:18,marginTop:26},secureBody:{flex:1,minWidth:0},label: {fontFamily: FONT_ALIASES.sofia[700],fontSize:14,fontWeight:'700',color:colors.text,marginTop:24,marginBottom:8},textArea: {minHeight:128,borderWidth:1,borderColor:colors.border,borderRadius:17,padding:15,textAlignVertical:'top',fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,color:colors.text,backgroundColor:colors.surface},sent: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,color:colors.green,marginTop:10},visit:{flexDirection:'row',gap:13,backgroundColor:colors.softBlue,borderRadius:19,padding:17,marginTop:26},phoneInput: {minHeight:52,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:colors.surface,paddingHorizontal:15,fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,color:colors.text,marginTop:8},slot:{minHeight:54,paddingVertical:10,borderWidth:1,borderColor:colors.border,borderRadius:15,backgroundColor:colors.surface,flexDirection:'row',alignItems:'center',paddingHorizontal:16,gap:12,marginBottom:10},slotActive:{backgroundColor:colors.deepTeal,borderColor:colors.deepTeal},slotText: {fontFamily: FONT_ALIASES.chivo[700],fontSize:14,fontWeight:'700',color:colors.text},slotTextActive:{color:'#fff'},disabled:{backgroundColor:colors.muted}});
 

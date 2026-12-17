@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
+import { FONT_ALIASES } from '../theme/typography';
 
 interface Props {
   children: React.ReactNode;
@@ -78,14 +79,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.pliant[700],
     fontSize: 20,
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   copy: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     lineHeight: 20,
     color: colors.textSecondary,
@@ -103,5 +104,5 @@ const s = StyleSheet.create({
     marginTop: 20,
   },
   pressed: { opacity: 0.85 },
-  ctaText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff' },
+  ctaText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff' },
 });

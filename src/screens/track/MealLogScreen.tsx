@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { Pill, PillGroup } from '../../components/Pill';
 import { addMeal, MealType } from '../../lib/track';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const mealTypes: Record<string, MealType> = {
   Breakfast: 'breakfast',
@@ -217,9 +218,9 @@ const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 20, paddingBottom: 48 },
   back: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: 6, marginBottom: 20 },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
   voiceShortcut: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -230,9 +231,9 @@ const s = StyleSheet.create({
     paddingVertical: 11,
     marginTop: 14,
   },
-  voiceShortcutText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal, flex: 1 },
-  label: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 8, marginTop: 18 },
-  labelSmall: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginBottom: 6 },
+  voiceShortcutText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal, flex: 1 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: 8, marginTop: 18 },
+  labelSmall: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 12, fontWeight: '700', color: colors.textSecondary, marginBottom: 6 },
   searchBox: {
     minHeight: 46,
     paddingVertical: 10,
@@ -245,18 +246,18 @@ const s = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  searchInput: { flex: 1, fontFamily: 'Roboto', fontSize: 13.5, color: colors.text },
-  area: { minHeight: 90, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, textAlignVertical: 'top', fontFamily: 'Roboto', fontSize: 14, color: colors.text },
+  searchInput: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13.5, color: colors.text },
+  area: { minHeight: 90, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 14, textAlignVertical: 'top', fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text },
   servingRow: { flexDirection: 'row', gap: 12, marginTop: 14, alignItems: 'flex-start' },
-  smallInput: { minHeight: 42, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, paddingHorizontal: 12, fontFamily: 'Roboto', fontSize: 14, color: colors.text },
-  small: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 3 },
-  emptySearch: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 8 },
+  smallInput: { minHeight: 42, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.surface, paddingHorizontal: 12, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text },
+  small: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 3 },
+  emptySearch: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 8 },
   pressed: { opacity: 0.85 },
-  notes: { minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, textAlignVertical: 'top', fontFamily: 'Roboto', fontSize: 14, color: colors.text },
+  notes: { minHeight: 76, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: 14, textAlignVertical: 'top', fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.text },
   checkin: { backgroundColor: colors.softGreen, borderRadius: 16, padding: 16, marginTop: 18 },
-  checkinTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  error: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 19, color: colors.red, marginTop: 14 },
+  checkinTitle: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  error: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 19, color: colors.red, marginTop: 14 },
   save: { minHeight: 54, paddingVertical: 14, borderRadius: 16, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
   saveDisabled: { opacity: 0.5 },
-  saveText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff' },
+  saveText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff' },
 });

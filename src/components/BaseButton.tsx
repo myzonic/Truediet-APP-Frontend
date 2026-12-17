@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
 import { colors } from '../theme/colors';
 import { dimensions, radius } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 export interface BaseButtonProps {
   children: React.ReactNode;
@@ -103,7 +104,7 @@ const s = StyleSheet.create({
   },
   primaryText: {
     color: '#fff',
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700' as const,
   },
@@ -113,7 +114,7 @@ const s = StyleSheet.create({
   },
   ghostText: {
     color: colors.deepTeal,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700' as const,
   },
@@ -123,7 +124,7 @@ const s = StyleSheet.create({
   },
   dangerText: {
     color: '#fff',
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700' as const,
   },

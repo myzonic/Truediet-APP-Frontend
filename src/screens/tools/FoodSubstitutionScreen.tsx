@@ -8,6 +8,7 @@ import { Pill, PillGroup } from '../../components/Pill';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
+import { FONT_ALIASES } from '../../theme/typography';
 
 interface SwapOption {
   name: string;
@@ -138,21 +139,21 @@ export default function FoodSubstitutionScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
-  label: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
   origCard: { backgroundColor: colors.softBlue, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.md },
-  origCategory: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.deepTeal },
-  origName: { fontFamily: 'Roboto', fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 4 },
-  origNutrition: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, marginTop: 4 },
+  origCategory: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.deepTeal },
+  origName: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 17, fontWeight: '700', color: colors.text, marginTop: 4 },
+  origNutrition: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary, marginTop: 4 },
   list: { gap: 10 },
   swapCard: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, padding: spacing.cardPadding, gap: 4 },
   swapHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  swapTitle: { flex: 1, minWidth: 0, fontFamily: 'Roboto', fontSize: 15.5, fontWeight: '700', color: colors.text },
-  swapReason: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '600', color: colors.green, marginTop: 2 },
-  swapMeta: { fontFamily: 'Roboto', fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
-  swapAllergen: { fontFamily: 'Roboto', fontSize: 11.5, color: colors.muted, marginTop: 2 },
+  swapTitle: { flex: 1, minWidth: 0, fontFamily: FONT_ALIASES.sofia[700], fontSize: 15.5, fontWeight: '700', color: colors.text },
+  swapReason: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 13, fontWeight: '600', color: colors.green, marginTop: 2 },
+  swapMeta: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
+  swapAllergen: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 11.5, color: colors.muted, marginTop: 2 },
   disclaimer: { flexDirection: 'row', gap: 10, backgroundColor: colors.softGreen, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.xl, alignItems: 'flex-start' },
-  disclaimerText: { flex: 1, fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
+  disclaimerText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
 });

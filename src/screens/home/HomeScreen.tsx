@@ -29,6 +29,7 @@ import { loadProfile } from '../../lib/profile';
 import { loadTopics, loadRecipes } from '../../lib/contentLibrary';
 import { loadMeals, loadProgress, MealLog, Progress } from '../../lib/track';
 import { recipes as defaultRecipes, Recipe } from '../../lib/recipeContent';
+import { FONT_ALIASES } from '../../theme/typography';
 
 interface Insight {
   topicTitle: string;
@@ -472,15 +473,15 @@ const s = StyleSheet.create({
     padding: spacing.cardPadding,
     marginBottom: spacing.lg,
   },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.greenInk, marginBottom: 6 },
-  focusTitle: { fontFamily: 'Roboto', fontSize: 22, fontWeight: '700', color: colors.text, marginBottom: 6 },
-  profileErrorText: { fontFamily: 'Roboto', fontSize: 16, lineHeight: 23, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.greenInk, marginBottom: 6 },
+  focusTitle: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 22, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  profileErrorText: { fontFamily: FONT_ALIASES.pliant[800], fontSize: 16, lineHeight: 23, fontWeight: '800', color: colors.text, marginBottom: 6 },
   profileRetry: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: spacing.sm },
-  profileRetryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  profileRetryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   pressed: { opacity: 0.82 },
-  copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary },
+  copy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary },
   inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.md, alignSelf: 'flex-start', minHeight: 44, paddingVertical: 4 },
-  inlineText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  inlineText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   summaryRow: { flexDirection: 'row', marginBottom: spacing.lg },
   summaryCard: {
     flex: 1,
@@ -493,8 +494,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  summaryValue: { fontFamily: 'Roboto', fontSize: 22, fontWeight: '700', color: colors.deepTeal },
-  summaryLabel: { fontFamily: 'Roboto', fontSize: 11.5, color: colors.textSecondary, marginTop: 3, textAlign: 'center' },
+  summaryValue: { fontFamily: FONT_ALIASES.encode[700], fontSize: 22, fontWeight: '700', color: colors.deepTeal },
+  summaryLabel: { fontFamily: FONT_ALIASES.chivo[600], fontWeight: '600', fontSize: 11.5, color: colors.textSecondary, marginTop: 3, textAlign: 'center' },
   recentCard: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -504,16 +505,16 @@ const s = StyleSheet.create({
     marginBottom: spacing.xl,
     gap: 8,
   },
-  recentTitle: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.text },
+  recentTitle: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.text },
   recentItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  recentText: { flex: 1, fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary },
-  section: { fontFamily: 'Roboto', fontSize: 19, fontWeight: '700', color: colors.text },
+  recentText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 19, fontWeight: '700', color: colors.text },
   insight: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.cardPadding, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.xl },
   insightLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 150 },
   articleIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  insightTitle: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginBottom: 8 },
+  insightTitle: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginBottom: 8 },
   read: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.md },
-  meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary },
+  meta: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, color: colors.textSecondary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xl },
   tool: {
     backgroundColor: colors.surface,
@@ -523,8 +524,8 @@ const s = StyleSheet.create({
     borderColor: colors.border,
   },
   toolIcon: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.softBlue, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.md },
-  toolTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
-  toolSub: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 3 },
+  toolTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 14.5, fontWeight: '700', color: colors.text },
+  toolSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, color: colors.textSecondary, marginTop: 3 },
   recipeList: { gap: 10, marginTop: 4 },
   recipeRow: {
     flexDirection: 'row',
@@ -537,6 +538,6 @@ const s = StyleSheet.create({
     padding: spacing.cardPadding,
   },
   recipeIcon: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' },
-  recipeTitle: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: colors.text },
-  recipeMeta: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  recipeTitle: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14.5, fontWeight: '700', color: colors.text },
+  recipeMeta: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, color: colors.textSecondary, marginTop: 2 },
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { colors } from '../theme/colors';
 import { radius } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 export interface BaseInputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -29,7 +30,7 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   label: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 12,
     fontWeight: '700' as const,
     color: colors.textSecondary,
@@ -43,12 +44,12 @@ const s = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.surface,
     paddingHorizontal: 14,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
   },
   error: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 12,
     lineHeight: 17,
     color: colors.red,

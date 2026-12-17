@@ -62,7 +62,7 @@ export type MainStackParamList = {
   Support: undefined;
   Subscription: undefined;
   Checkout: { plan?: any } | undefined;
-  AppointmentDetail: { slot?: string; bookingId?: string | number; meetingUrl?: string; date?: string; visitType?: 'video' | 'phone' } | undefined;
+  AppointmentDetail: { appointmentId?: string; slot?: string; bookingId?: string | number; meetingUrl?: string | null; phoneNumber?: string; date?: string; visitType?: 'video' | 'phone' } | undefined;
   WebinarConfirmation: { title?: string } | undefined;
   Legal: undefined;
   MessageDetail: { threadId?: string } | undefined;

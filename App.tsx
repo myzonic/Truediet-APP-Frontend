@@ -11,6 +11,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { navigationRef } from './src/navigation/ref';
 import { configureNotifications, resolveNotificationTarget } from './src/lib/notifications';
 import { installWebAlert } from './src/lib/feedback';
+import { APP_FONTS } from './src/theme/fontAssets';
 
 installWebAlert();
 
@@ -55,10 +56,7 @@ function navigateToNotification(data: Record<string, any> | null | undefined) {
 }
 
 export default function App() {
-  const [loaded] = useFonts({
-    Roboto: require('./assets/fonts/Roboto-Variable.ttf'),
-    RobotoItalic: require('./assets/fonts/Roboto-Italic.ttf'),
-  });
+  const [loaded] = useFonts(APP_FONTS);
 
   useEffect(() => {
     configureNotifications();

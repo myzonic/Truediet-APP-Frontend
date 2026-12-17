@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const portionData = [
   {
@@ -103,16 +104,16 @@ export default function PortionGuideScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6, marginBottom: 12 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6, marginBottom: 12 },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, padding: spacing.cardPadding, marginTop: spacing.sm, gap: 10 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconWrap: { width: 40, height: 40, borderRadius: radius.sm, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text },
-  cardCue: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '600', color: colors.deepTeal, marginTop: 2 },
+  cardTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 16, fontWeight: '700', color: colors.text },
+  cardCue: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 12, fontWeight: '600', color: colors.deepTeal, marginTop: 2 },
   itemRow: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 8 },
-  itemName: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  itemDesc: { fontFamily: 'Roboto', fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
+  itemName: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  itemDesc: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
   disclaimer: { flexDirection: 'row', gap: 10, backgroundColor: colors.softBlue, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.xl, alignItems: 'flex-start' },
-  disclaimerText: { flex: 1, fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
+  disclaimerText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
 });

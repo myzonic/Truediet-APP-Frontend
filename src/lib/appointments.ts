@@ -8,8 +8,10 @@ export interface StoredAppointment {
   slot: string;
   visitType: 'video' | 'phone';
   bookingId?: string | number;
-  meetingUrl?: string;
+  meetingUrl?: string | null;
   isoStart?: string;
+  /** Collected only for phone visits; never stored on the server row. */
+  phoneNumber?: string;
   status?: string;
   savedAt: string;
 }
@@ -18,8 +20,9 @@ export interface AppointmentInput {
   slot: string;
   visitType: 'video' | 'phone';
   bookingId?: string | number;
-  meetingUrl?: string;
+  meetingUrl?: string | null;
   isoStart?: string;
+  phoneNumber?: string;
 }
 
 export async function saveAppointment(input: AppointmentInput): Promise<StoredAppointment> {
@@ -38,6 +41,7 @@ export async function saveAppointment(input: AppointmentInput): Promise<StoredAp
     bookingId: input.bookingId ?? saved?.bookingId,
     meetingUrl: input.meetingUrl ?? saved?.meetingUrl,
       isoStart: input.isoStart ?? saved?.isoStart,
+    phoneNumber: input.phoneNumber ?? undefined,
     status: saved?.status,
     savedAt: new Date().toISOString(),
   };
@@ -66,6 +70,7 @@ export async function loadAppointment(): Promise<StoredAppointment | null> {
         bookingId: res.appointment.bookingId ?? undefined,
         meetingUrl: res.appointment.meetingUrl ?? undefined,
               isoStart: res.appointment.isoStart ?? undefined,
+        phoneNumber: res.appointment.phoneNumber ?? undefined,
         status: res.appointment.status,
         savedAt: new Date().toISOString(),
       };
@@ -95,6 +100,7 @@ export async function listAppointments(): Promise<StoredAppointment[]> {
     bookingId: row.bookingId ?? undefined,
     meetingUrl: row.meetingUrl ?? undefined,
       isoStart: row.isoStart ?? undefined,
+    phoneNumber: row.phoneNumber ?? undefined,
     status: row.status,
     savedAt: row.createdAt,
   }));

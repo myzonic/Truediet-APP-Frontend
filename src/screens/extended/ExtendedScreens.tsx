@@ -11,6 +11,7 @@ import { loadThreads, loadThread, sendMessage } from '../../lib/messages';
 import { signIn, signUp, signInWithGoogle, requestPasswordReset } from '../../lib/auth-service';
 import { friendlyAuthError } from '../../lib/auth-errors';
 import { useAuth } from '../../context/AuthContext';
+import { FONT_ALIASES } from '../../theme/typography';
 
 type Item = { id?: string; title: string; subtitle: string; route?: string; icon?: any };
 const contentRoutes: Record<string, string> = {
@@ -631,14 +632,14 @@ const s = StyleSheet.create({
     marginBottom: 24,
   },
   eyebrow: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 1.4,
     color: colors.green,
   },
   title: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.pliant[700],
     fontSize: 28,
     lineHeight: 36,
     fontWeight: '700',
@@ -646,7 +647,7 @@ const s = StyleSheet.create({
     marginTop: 8,
   },
   copy: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     lineHeight: 21,
     color: colors.textSecondary,
@@ -662,7 +663,7 @@ const s = StyleSheet.create({
     marginTop: 16,
   },
   authErrorText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     lineHeight: 19,
     color: '#B91C1C',
@@ -691,8 +692,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   itemCopy: { flex: 1, minWidth: 0 },
-  itemTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  itemSub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
+  itemTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  itemSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
   cta: {
     minHeight: 54,
     paddingVertical: 14,
@@ -704,7 +705,7 @@ const s = StyleSheet.create({
     marginTop: 16,
   },
   ctaText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 15,
     fontWeight: '700',
     color: '#fff',
@@ -723,7 +724,7 @@ const s = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
     marginLeft: 8,
@@ -758,7 +759,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: 14,
     marginBottom: 12,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
   },
@@ -768,7 +769,7 @@ const s = StyleSheet.create({
     marginBottom: 0,
   },
   link: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 13,
     fontWeight: '700',
     color: colors.deepTeal,
@@ -784,7 +785,7 @@ const s = StyleSheet.create({
     width: 80,
   },
   sendBtnText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 14,
     fontWeight: '700',
     color: '#fff',

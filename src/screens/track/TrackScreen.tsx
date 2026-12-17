@@ -22,6 +22,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
+import { FONT_ALIASES } from '../../theme/typography';
 import {
   addWater,
   loadCheckins,
@@ -436,7 +437,7 @@ export default function TrackScreen({ navigation }: any) {
                 accessibilityRole="button"
                 accessibilityLabel="Cancel editing"
               >
-                <Text style={{ fontFamily: 'Roboto', fontWeight: '700', color: colors.textSecondary }}>Cancel</Text>
+                <Text style={{ fontFamily: FONT_ALIASES.sofia[700], fontWeight: '700', color: colors.textSecondary }}>Cancel</Text>
               </Pressable>
             </View>
           </View>
@@ -499,9 +500,9 @@ function Action({
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
-  loadError: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.red },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
+  loadError: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.red },
   loadErrorCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -521,7 +522,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     marginTop: 10,
   },
-  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  retryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   pressed: { opacity: 0.85 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 66 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 2 },
@@ -544,8 +545,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  today: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text },
-  small: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
+  today: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 18, fontWeight: '700', color: colors.text },
+  small: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.lg },
   stat: {
     backgroundColor: colors.surface,
@@ -554,7 +555,7 @@ const s = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.cardPadding,
   },
-  statValue: { fontFamily: 'Roboto', fontSize: 21, fontWeight: '700', color: colors.deepTeal },
+  statValue: { fontFamily: FONT_ALIASES.encode[700], fontSize: 21, fontWeight: '700', color: colors.deepTeal },
   primaryRow: { flexDirection: 'row', gap: 10, marginTop: spacing.md },
   primary: {
     minHeight: dimensions.buttonHeight,
@@ -566,8 +567,8 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
   },
-  primaryText: { fontFamily: 'Roboto', color: '#fff', fontSize: 14.5, fontWeight: '700', marginLeft: 8 },
-  section: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  primaryText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontSize: 14.5, fontWeight: '700', marginLeft: 8 },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
   waterCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -612,8 +613,8 @@ const s = StyleSheet.create({
   },
   statusDone: { backgroundColor: colors.green },
   rowText: { flex: 1, marginLeft: 12, marginRight: 8 },
-  rowTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text },
-  tick: { fontFamily: 'Roboto', color: colors.green, fontSize: 16, fontWeight: '700' },
+  rowTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 14, fontWeight: '700', color: colors.text },
+  tick: { fontFamily: FONT_ALIASES.sofia[700], color: colors.green, fontSize: 16, fontWeight: '700' },
   editCard: {
     marginTop: spacing.md,
     padding: spacing.cardPadding,
@@ -628,7 +629,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.md,
     padding: 10,
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 14,
     color: colors.text,
     textAlignVertical: 'top',

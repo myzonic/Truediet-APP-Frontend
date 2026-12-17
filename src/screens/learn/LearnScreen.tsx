@@ -17,6 +17,7 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { useLayoutMetrics } from '../../theme/responsive';
 import { loadTopics } from '../../lib/contentLibrary';
+import { FONT_ALIASES } from '../../theme/typography';
 
 interface TopicSummary {
   title: string;
@@ -241,7 +242,7 @@ export default function LearnScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 8 },
   searchBar: {
     minHeight: dimensions.inputHeight,
     paddingVertical: 8,
@@ -254,7 +255,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: spacing.lg,
   },
-  searchText: { fontFamily: 'Roboto', fontSize: 14, color: colors.textSecondary, flex: 1, marginLeft: 10 },
+  searchText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, color: colors.textSecondary, flex: 1, marginLeft: 10 },
   resourcesHub: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,8 +273,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   resourcesHubText: { flex: 1, minWidth: 0, marginHorizontal: 12 },
-  resourcesHubTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text },
-  resourcesHubSub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
+  resourcesHubTitle: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 16, fontWeight: '600', color: colors.text },
+  resourcesHubSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
   mediaGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -292,8 +293,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  mediaTileTitle: { fontFamily: 'Roboto', fontSize: 12, fontWeight: '700', color: colors.text, flexShrink: 1 },
-  sectionLabel: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  mediaTileTitle: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 12, fontWeight: '600', color: colors.text, flexShrink: 1 },
+  sectionLabel: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
   topicsState: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -303,7 +304,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
   topicsStateText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',
     fontSize: 13,
     lineHeight: 19,
     color: colors.textSecondary,
@@ -316,7 +317,7 @@ const s = StyleSheet.create({
     marginTop: spacing.xs,
     paddingHorizontal: spacing.sm,
   },
-  topicsRetryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  topicsRetryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   categoryRow: {
     minHeight: 74,
     flexDirection: 'row',
@@ -337,12 +338,12 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   categoryText: { flex: 1, minWidth: 0, marginLeft: 12, marginRight: 8 },
-  categoryTitle: { fontFamily: 'Roboto', fontSize: 14.5, lineHeight: 20, fontWeight: '700', color: colors.text },
-  categorySub: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
+  categoryTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 14.5, lineHeight: 20, fontWeight: '700', color: colors.text },
+  categorySub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
   banner: { backgroundColor: colors.softGreen, padding: spacing.cardPadding, borderRadius: radius.lg, marginTop: spacing.md, marginBottom: spacing.sm },
-  bannerEyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.greenInk },
-  bannerTitle: { fontFamily: 'Roboto', fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
-  bannerCopy: { fontFamily: 'Roboto', fontSize: 13.5, lineHeight: 20, color: colors.textSecondary, marginTop: spacing.sm },
-  bannerAction: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: spacing.sm },
+  bannerEyebrow: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.greenInk },
+  bannerTitle: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 19, lineHeight: 26, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
+  bannerCopy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13.5, lineHeight: 20, color: colors.textSecondary, marginTop: spacing.sm },
+  bannerAction: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: spacing.sm },
   pressed: { opacity: 0.82 },
 });

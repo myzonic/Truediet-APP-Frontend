@@ -11,8 +11,10 @@ import { loadNotifications, markNotificationRead, markAllNotificationsRead, Noti
 import { parseNotificationDeeplink } from '../../lib/notificationTarget';
 import { useAuth } from '../../context/AuthContext';
 import { cancelAppointment, clearAppointment, listAppointments, loadAppointment } from '../../lib/appointments';
+import { canShowMeetingUrl } from '../../lib/cal';
 import { disablePushNotifications, getPermissionState, isPushSupported, readStoredPushToken, requestPushPermissionAndRegister } from '../../lib/notifications';
 import { apiFetch } from '../../lib/api-client';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const Shell=({navigation,children}:{navigation:any;children:React.ReactNode})=>{const {contentWidth,horizontalPadding}=useLayoutMetrics();return <SafeAreaView style={s.safe}><ScrollView style={{ width: '100%' }} contentContainerStyle={[s.content,{maxWidth:contentWidth,paddingHorizontal:horizontalPadding}]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}><Pressable style={s.back} onPress={()=>navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8}><ArrowLeft size={22} color={colors.text}/></Pressable>{children}</ScrollView></SafeAreaView>;};
 
@@ -342,20 +344,23 @@ export function AppointmentDetailScreen({navigation,route}:any){
   const slot=pick('slot');
   const meetingUrl=pick('meetingUrl');
   const bookingId=pick('bookingId');
-  const visitType=pick('visitType')||'video';
+  const phoneNumber=pick('phoneNumber');
+  const visitType=pick('visitType')==='phone'?'phone':'video';
   const isConfirmed=Boolean(bookingId);
+  const showMeetingUrl=canShowMeetingUrl(visitType,meetingUrl)?meetingUrl:null;
 
   const join=()=>{
     if(visitType==='phone'){
+      const target=typeof phoneNumber==='string'&&phoneNumber.trim()?phoneNumber.trim():'the phone number you provided at booking';
       Alert.alert(
         'Phone Consultation',
-        'Maureen Ashbarry, MS, RD will call you directly at your registered phone number at the scheduled time. Please ensure your device is available.'
+        `Maureen Ashbarry, MS, RD will call you directly at ${target} at the scheduled time. Please ensure your device is available.`
       );
       return;
     }
-    // Video visits open the Cal.com meeting link in the device browser.
-    if(meetingUrl){
-      Linking.openURL(meetingUrl).catch(()=>Alert.alert('Unable to Open Link','Could not launch the meeting link on your device.'));
+    // Video visits open the real Cal.com meeting link in the device browser.
+    if(showMeetingUrl){
+      Linking.openURL(showMeetingUrl).catch(()=>Alert.alert('Unable to Open Link','Could not launch the meeting link on your device.'));
     }else{
       Alert.alert('No meeting link','This visit does not have a meeting link yet. Please contact True Diet.');
     }
@@ -368,7 +373,7 @@ export function AppointmentDetailScreen({navigation,route}:any){
       <Text style={s.copy}>
         Review your consultation details below. Your session is scheduled directly with Maureen Ashbarry, MS, RD.
       </Text>
-      {loadError?<Text style={{fontFamily:'Roboto',fontSize:13,lineHeight:19,color:colors.red,marginTop:12}}>{loadError}</Text>:null}
+      {loadError?<Text style={{fontFamily:FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:19,color:colors.red,marginTop:12}}>{loadError}</Text>:null}
       
       {/* Consultation Card */}
       <View style={s.infoRow}>
@@ -399,6 +404,12 @@ export function AppointmentDetailScreen({navigation,route}:any){
           <Text style={s.summaryLabel}>Consultation Format</Text>
           <Text style={s.summaryValue}>{visitType==='phone' ? 'Phone Call' : 'Video Visit'}</Text>
         </View>
+        {visitType==='phone'&&typeof phoneNumber==='string'&&phoneNumber.trim()?(
+          <View style={s.summaryRow}>
+            <Text style={s.summaryLabel}>Call Phone Number</Text>
+            <Text style={s.summaryValue}>{phoneNumber.trim()}</Text>
+          </View>
+        ):null}
         <View style={s.summaryRow}>
           <Text style={s.summaryLabel}>Status</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -425,16 +436,16 @@ export function AppointmentDetailScreen({navigation,route}:any){
 
       {/* Preparation checklist card */}
       <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 18, marginTop: 18 }}>
-        <Text style={{ fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.text, marginBottom: 8 }}>
+        <Text style={{ fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.text, marginBottom: 8 }}>
           Before Your Visit
         </Text>
-        <Text style={{ fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>
+        <Text style={{ fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>
           • Have any recent food logs, labels, or questions handy.
         </Text>
-        <Text style={{ fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 4 }}>
+        <Text style={{ fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 4 }}>
           • Choose a quiet, comfortable space with good connection.
         </Text>
-        <Text style={{ fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 4 }}>
+        <Text style={{ fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.textSecondary, marginTop: 4 }}>
           • Feel free to message Maureen beforehand via Ask the Dietitian.
         </Text>
       </View>
@@ -447,8 +458,8 @@ export function AppointmentDetailScreen({navigation,route}:any){
         </Text>
       </Pressable>
 
-      {meetingUrl&&visitType!=='phone'?(
-        <Pressable style={s.link} onPress={()=>Linking.openURL(meetingUrl).catch(()=>Alert.alert('Unable to Open Link','Could not launch the meeting link on your device.'))}>
+      {showMeetingUrl?(
+        <Pressable style={s.link} onPress={()=>Linking.openURL(showMeetingUrl).catch(()=>Alert.alert('Unable to Open Link','Could not launch the meeting link on your device.'))}>
           <Text style={s.linkText}>Open calendar meeting link →</Text>
         </Pressable>
       ):null}
@@ -488,4 +499,4 @@ export function AppointmentDetailScreen({navigation,route}:any){
   );
 }
 
-const s=StyleSheet.create({safe:{flex:1,backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow:{fontFamily:'Roboto',color:colors.green,fontSize:10,fontWeight:'700',letterSpacing:1.4},title:{fontFamily:'Roboto',fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy:{fontFamily:'Roboto',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:22,gap:11},infoRow:{minHeight:72,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},infoIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},infoCopy:{flex:1,marginLeft:14},infoTitle:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text},infoSub:{fontFamily:'Roboto',fontSize:12,lineHeight:17,color:colors.textSecondary,marginTop:3},faq:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:16},faqHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},faqQ:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flex:1,paddingRight:12},faqA:{fontFamily:'Roboto',fontSize:13,lineHeight:21,color:colors.textSecondary,marginTop:11},banner:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.softOrange,borderRadius:18,padding:16,marginTop:22},bannerText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.text,flex:1},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:26,marginTop:22},emptyIcon:{width:60,height:60,borderRadius:20,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:14},emptyTitle:{fontFamily:'Roboto',fontSize:18,fontWeight:'700',color:colors.text},emptyText:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:8,textAlign:'center'},tier:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},tierPremium:{borderColor:colors.green,backgroundColor:colors.softGreen},tierHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},tierName:{fontFamily:'Roboto',fontSize:20,fontWeight:'700',color:colors.text},feature:{fontFamily:'Roboto',fontSize:14,lineHeight:24,color:colors.text},priceNote:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:12},inboxHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:28,gap:10},markAll:{minHeight:44,justifyContent:'center'},markAllText:{fontFamily:'Roboto',fontSize:12,fontWeight:'700',color:colors.deepTeal},unreadDot:{width:8,height:8,borderRadius:4,backgroundColor:colors.green,marginLeft:8},summary:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,paddingHorizontal:18,marginTop:24},summaryRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:58,borderBottomWidth:1,borderBottomColor:colors.border},summaryLast:{borderBottomWidth:0},summaryLabel:{fontFamily:'Roboto',fontSize:14,color:colors.textSecondary,flexShrink:1,paddingRight:12},summaryValue:{fontFamily:'Roboto',fontSize:14,fontWeight:'700',color:colors.text,flexShrink:1,textAlign:'right'},secure:{flexDirection:'row',alignItems:'center',gap:10,marginTop:18},secureText:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:colors.textSecondary,flex:1},confirmIcon:{width:72,height:72,borderRadius:24,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:20},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,flexDirection:'row',alignItems:'center',justifyContent:'center',marginTop:28},ctaText:{fontFamily:'Roboto',fontSize:15,fontWeight:'700',color:'#fff',marginLeft:8,flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText:{fontFamily:'Roboto',color:colors.deepTeal,fontSize:13,fontWeight:'700'},note:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:18,textAlign:'center'},pushCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},pushTitle:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text},pushCopy:{fontFamily:'Roboto',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},token:{fontFamily:'Roboto',fontSize:11,lineHeight:16,color:colors.deepTeal,backgroundColor:colors.softBlue,borderRadius:12,padding:12,marginTop:14},pushError:{fontFamily:'Roboto',fontSize:12,lineHeight:18,color:'#B91C1C',marginTop:10},pushHint:{fontFamily:'Roboto',fontSize:11,lineHeight:17,color:colors.muted,marginTop:10},pushBtns:{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14},secondary:{flex:1,minWidth:120,minHeight:46,paddingVertical:10,paddingHorizontal:8,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},secondaryText:{fontFamily:'Roboto',fontSize:13,fontWeight:'700',color:colors.deepTeal,flexShrink:1,textAlign:'center'},sectionLabel:{fontFamily:'Roboto',fontSize:17,fontWeight:'700',color:colors.text,marginTop:28},ctaOff:{opacity:0.45}});
+const s=StyleSheet.create({safe:{flex:1,backgroundColor:colors.softBlue,alignItems:'center'},content:{width:'100%',maxWidth:CONTENT_MAX_WIDTH,padding:24,paddingBottom:45,backgroundColor:colors.background},back:{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center',marginBottom:25},eyebrow: {fontFamily: FONT_ALIASES.chivo[700],color:colors.green,fontSize:10,fontWeight:'700',letterSpacing:1.4},title: {fontFamily: FONT_ALIASES.pliant[700],fontSize:30,lineHeight:38,fontWeight:'700',color:colors.text,marginTop:8},copy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,lineHeight:22,color:colors.textSecondary,marginTop:9},list:{marginTop:22,gap:11},infoRow:{minHeight:72,flexDirection:'row',alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:14},infoIcon:{width:44,height:44,borderRadius:14,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center'},infoCopy:{flex:1,marginLeft:14},infoTitle: {fontFamily: FONT_ALIASES.chivo[600],fontSize:14,fontWeight:'600',color:colors.text},infoSub: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:17,color:colors.textSecondary,marginTop:3},faq:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:18,padding:16},faqHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},faqQ: {fontFamily: FONT_ALIASES.chivo[600],fontSize:14,fontWeight:'600',color:colors.text,flex:1,paddingRight:12},faqA: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:21,color:colors.textSecondary,marginTop:11},banner:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:colors.softOrange,borderRadius:18,padding:16,marginTop:22},bannerText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.text,flex:1},empty:{alignItems:'center',backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:26,marginTop:22},emptyIcon:{width:60,height:60,borderRadius:20,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:14},emptyTitle: {fontFamily: FONT_ALIASES.pliant[700],fontSize:18,fontWeight:'700',color:colors.text},emptyText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:8,textAlign:'center'},tier:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},tierPremium:{borderColor:colors.green,backgroundColor:colors.softGreen},tierHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12},tierName: {fontFamily: FONT_ALIASES.chivo[700],fontSize:20,fontWeight:'700',color:colors.text},feature: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:14,lineHeight:24,color:colors.text},priceNote: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,lineHeight:17,color:colors.textSecondary,marginTop:12},inboxHead:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:28,gap:10},markAll:{minHeight:44,justifyContent:'center'},markAllText: {fontFamily: FONT_ALIASES.sofia[700],fontSize:12,fontWeight:'700',color:colors.deepTeal},unreadDot:{width:8,height:8,borderRadius:4,backgroundColor:colors.green,marginLeft:8},summary:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,paddingHorizontal:18,marginTop:24},summaryRow:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:58,borderBottomWidth:1,borderBottomColor:colors.border},summaryLast:{borderBottomWidth:0},summaryLabel: {fontFamily: FONT_ALIASES.chivo[600], fontWeight: '600',fontSize:14,color:colors.textSecondary,flexShrink:1,paddingRight:12},summaryValue: {fontFamily: FONT_ALIASES.encode[700],fontSize:14,fontWeight:'700',color:colors.text,flexShrink:1,textAlign:'right'},secure:{flexDirection:'row',alignItems:'center',gap:10,marginTop:18},secureText: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:colors.textSecondary,flex:1},confirmIcon:{width:72,height:72,borderRadius:24,backgroundColor:colors.softGreen,alignItems:'center',justifyContent:'center',marginBottom:20},cta:{minHeight:56,paddingVertical:14,paddingHorizontal:16,borderRadius:17,backgroundColor:colors.deepTeal,flexDirection:'row',alignItems:'center',justifyContent:'center',marginTop:28},ctaText: {fontFamily: FONT_ALIASES.sofia[700],fontSize:15,fontWeight:'700',color:'#fff',marginLeft:8,flexShrink:1,textAlign:'center'},link:{marginTop:16,alignItems:'center'},linkText: {fontFamily: FONT_ALIASES.sofia[700],color:colors.deepTeal,fontSize:13,fontWeight:'700'},note: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,lineHeight:17,color:colors.muted,marginTop:18,textAlign:'center'},pushCard:{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:20,padding:20,marginTop:22},pushTitle: {fontFamily: FONT_ALIASES.chivo[700],fontSize:17,fontWeight:'700',color:colors.text},pushCopy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:13,lineHeight:20,color:colors.textSecondary,marginTop:7},token: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,lineHeight:16,color:colors.deepTeal,backgroundColor:colors.softBlue,borderRadius:12,padding:12,marginTop:14},pushError: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:12,lineHeight:18,color:'#B91C1C',marginTop:10},pushHint: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',fontSize:11,lineHeight:17,color:colors.muted,marginTop:10},pushBtns:{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:14},secondary:{flex:1,minWidth:120,minHeight:46,paddingVertical:10,paddingHorizontal:8,borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'},secondaryText: {fontFamily: FONT_ALIASES.sofia[700],fontSize:13,fontWeight:'700',color:colors.deepTeal,flexShrink:1,textAlign:'center'},sectionLabel: {fontFamily: FONT_ALIASES.chivo[700],fontSize:17,fontWeight:'700',color:colors.text,marginTop:28},ctaOff:{opacity:0.45}});

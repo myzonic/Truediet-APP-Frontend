@@ -7,6 +7,7 @@ import { AppNavigation } from '../navigation/AppNavigator';
 import { colors } from '../theme/colors';
 import { useLayoutMetrics } from '../theme/responsive';
 import { radius, spacing } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 export default function BuildingProfileScreen({ navigation }: { navigation: AppNavigation }) {
   const progress = useRef(new Animated.Value(0)).current;
@@ -78,11 +79,11 @@ const s = StyleSheet.create({
   scrollContent: { flexGrow: 1, width: '100%', alignItems: 'center' },
   wrap: { flexGrow: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   icon: { width: 78, height: 78, borderRadius: 39, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center' },
-  title: { marginTop: spacing.xl, color: colors.deepTeal, fontSize: 27, lineHeight: 34, fontWeight: '800', textAlign: 'center' },
-  copy: { marginTop: spacing.sm, maxWidth: 320, color: colors.muted, fontSize: 15, lineHeight: 23, textAlign: 'center' },
+  title: {fontFamily: FONT_ALIASES.pliant[800],  marginTop: spacing.xl, color: colors.deepTeal, fontSize: 27, lineHeight: 34, fontWeight: '800', textAlign: 'center' },
+  copy: {fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400',  marginTop: spacing.sm, maxWidth: 320, color: colors.muted, fontSize: 15, lineHeight: 23, textAlign: 'center' },
   track: { width: '100%', height: 7, marginTop: spacing.xl, borderRadius: radius.sm, backgroundColor: '#EDF1F1', overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.green },
   list: { width: '100%', marginTop: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, marginBottom: spacing.sm },
-  rowText: { color: colors.charcoal, fontSize: 14, fontWeight: '600' },
+  rowText: {fontFamily: FONT_ALIASES.sofia[600],  color: colors.charcoal, fontSize: 14, fontWeight: '600' },
 });

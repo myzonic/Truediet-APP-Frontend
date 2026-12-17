@@ -11,7 +11,7 @@ import { friendlyAuthError } from '../lib/auth-errors';
 import { colors } from '../theme/colors';
 import { useLayoutMetrics } from '../theme/responsive';
 import { spacing } from '../theme/tokens';
-import { typography } from '../theme/typography';
+import { FONT_ALIASES } from '../theme/typography';
 
 type DisplayValues = {
   goal: string;
@@ -258,16 +258,16 @@ const s = StyleSheet.create({
   logo: { width: 94, height: 40, alignSelf: 'center', marginTop: spacing.md },
   wrap: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   eyebrow: {
-    fontFamily: typography.accent,
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 1,
     color: colors.orange,
     textAlign: 'center',
   },
   title: {
     marginTop: spacing.sm,
-    fontFamily: typography.display,
+    fontFamily: FONT_ALIASES.pliant[800],
     fontSize: 28,
     lineHeight: 34,
     fontWeight: '800',
@@ -276,7 +276,8 @@ const s = StyleSheet.create({
   },
   copy: {
     marginTop: spacing.md,
-    fontFamily: typography.ui,
+    fontFamily: FONT_ALIASES.sofia['400 italic'], fontWeight: '400',
+    fontStyle: 'italic' as const,
     fontSize: 15,
     lineHeight: 22,
     color: colors.muted,
@@ -290,7 +291,7 @@ const s = StyleSheet.create({
     borderColor: colors.orange,
     backgroundColor: colors.softOrange,
   },
-  errorText: { fontFamily: typography.ui, fontSize: 13, lineHeight: 19, color: colors.charcoal },
+  errorText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 19, color: colors.charcoal },
   retry: {
     marginTop: 10,
     minHeight: 44,
@@ -301,7 +302,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { fontFamily: typography.ui, color: '#fff', fontSize: 13, fontWeight: '800' },
+  retryText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontSize: 13, fontWeight: '700' },
   summary: {
     marginTop: spacing.md,
     padding: 15,
@@ -313,15 +314,15 @@ const s = StyleSheet.create({
     gap: 12,
   },
   summaryBody: { flex: 1, minWidth: 0 },
-  small: { fontFamily: typography.ui, fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
-  status: { marginTop: spacing.md, fontFamily: typography.ui, fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
-  value: { marginTop: 3, fontFamily: typography.ui, fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.charcoal },
+  small: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
+  status: { marginTop: spacing.md, fontFamily: FONT_ALIASES.sofia[700], fontSize: 11, lineHeight: 16, fontWeight: '700', color: colors.muted },
+  value: { marginTop: 3, fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, lineHeight: 20, fontWeight: '700', color: colors.charcoal },
   section: {
     marginTop: spacing.xl,
-    fontFamily: typography.display,
+    fontFamily: FONT_ALIASES.chivo[700],
     fontSize: 20,
     lineHeight: 26,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.teal,
   },
   rec: {
@@ -338,14 +339,14 @@ const s = StyleSheet.create({
   recText: {
     flex: 1,
     minWidth: 0,
-    fontFamily: typography.ui,
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '700',
     color: colors.charcoal,
   },
   notice: { marginTop: spacing.lg, padding: 14, borderRadius: 14, backgroundColor: colors.paleBlue },
-  noticeText: { fontFamily: typography.ui, fontSize: 12, lineHeight: 18, color: colors.teal },
+  noticeText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.teal },
   pressed: { opacity: 0.85 },
   button: {
     minHeight: 56,
@@ -356,5 +357,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  buttonText: { fontFamily: typography.ui, color: '#fff', fontSize: 16, fontWeight: '800' },
+  buttonText: { fontFamily: FONT_ALIASES.sofia[700], color: '#fff', fontSize: 16, fontWeight: '700' },
 });

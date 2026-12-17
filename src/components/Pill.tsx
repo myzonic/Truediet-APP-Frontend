@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, ViewStyle, TextStyle } from 'react-n
 import { X } from 'lucide-react-native';
 import { colors } from '../theme/colors';
 import { dimensions, radius, spacing } from '../theme/tokens';
+import { FONT_ALIASES } from '../theme/typography';
 
 /**
  * Reusable Pill / Chip component (Part 3).
@@ -168,30 +169,35 @@ const s = StyleSheet.create({
     opacity: 0.85,
   },
   pillText: {
-    fontFamily: 'Roboto',
+    fontFamily: FONT_ALIASES.sofia[700],
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colors.text,
     flexShrink: 1,
   },
   pillTextGreen: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.green,
     fontWeight: '700',
   },
   pillTextTeal: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.deepTeal,
     fontWeight: '700',
   },
   pillTextOrange: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.orange,
     fontWeight: '700',
   },
   pillTextDanger: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: colors.red,
     fontWeight: '700',
   },
   pillTextSelected: {
+    fontFamily: FONT_ALIASES.sofia[700],
     color: '#FFFFFF',
     fontWeight: '700',
   },

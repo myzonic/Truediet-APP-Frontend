@@ -9,6 +9,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { addMeal, MealType } from '../../lib/track';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const groups: [string, string, string][] = [
   ['protein', 'Protein', 'Eggs, fish, chicken, beans, lentils, tofu'],
@@ -136,27 +137,27 @@ export default function BalancedMealScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, letterSpacing: 1.4, fontWeight: '700', color: colors.green },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
-  label: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, letterSpacing: 1.4, fontWeight: '700', color: colors.green },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
   groups: { marginTop: 4 },
   group: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.cardPadding, flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   groupActive: { borderColor: colors.green, backgroundColor: colors.softGreen },
   checkbox: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', alignItems: 'center' },
   checkboxActive: { backgroundColor: colors.green, borderColor: colors.green },
   groupContent: { flex: 1, marginLeft: 13 },
-  groupTitle: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: colors.text },
-  examples: { fontFamily: 'Roboto', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
+  groupTitle: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 15, fontWeight: '600', color: colors.text },
+  examples: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 17, color: colors.textSecondary, marginTop: 3 },
   summary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.md },
-  summaryLabel: { fontFamily: 'Roboto', fontSize: 10, letterSpacing: 1.1, fontWeight: '700', color: colors.green },
-  summaryTitle: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 5 },
+  summaryLabel: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 10, letterSpacing: 1.1, fontWeight: '600', color: colors.green },
+  summaryTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 5 },
   progress: { height: 8, borderRadius: 10, backgroundColor: '#E6EBE6', overflow: 'hidden', marginTop: spacing.sm },
   progressFill: { height: '100%', backgroundColor: colors.green },
   message: { backgroundColor: colors.softGreen, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.md },
-  messageTitle: { fontFamily: 'Roboto', fontSize: 17, fontWeight: '700', color: colors.text },
-  messageText: { fontFamily: 'Roboto', fontSize: 12.5, lineHeight: 19, color: colors.textSecondary, marginTop: 5 },
-  error: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 19, color: '#B91C1C', marginTop: spacing.sm },
+  messageTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 17, fontWeight: '700', color: colors.text },
+  messageText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12.5, lineHeight: 19, color: colors.textSecondary, marginTop: 5 },
+  error: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 19, color: '#B91C1C', marginTop: spacing.sm },
   primary: { minHeight: dimensions.buttonHeight, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center', marginTop: spacing.lg },
-  primaryText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
+  primaryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
   disabled: { opacity: 0.45 },
 });

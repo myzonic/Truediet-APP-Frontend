@@ -9,6 +9,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { dimensions, radius, spacing } from '../../theme/tokens';
 import { addWater, loadTrackingSettings, loadWaterSummary, saveTrackingSettings } from '../../lib/track';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const ACTIVITY_LEVELS: Array<{ key: 'sedentary' | 'light' | 'moderate' | 'very'; label: string; factor: number }> = [
   { key: 'sedentary', label: 'Sedentary', factor: 32 },
@@ -149,17 +150,17 @@ export default function HydrationCalculatorScreen({ navigation }: any) {
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
-  eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
-  title: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
-  subtitle: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
-  label: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
-  input: { minHeight: dimensions.inputHeight, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: 14, fontFamily: 'Roboto', fontSize: 15, color: colors.text },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 10, fontWeight: '700', letterSpacing: 1.4, color: colors.green },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 28, fontWeight: '700', color: colors.text, marginTop: 6 },
+  subtitle: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 14, lineHeight: 21, color: colors.textSecondary, marginTop: 6 },
+  label: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.sm },
+  input: { minHeight: dimensions.inputHeight, paddingVertical: 10, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, paddingHorizontal: 14, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 15, color: colors.text },
   resultCard: { backgroundColor: colors.softGreen, borderRadius: radius.xl, padding: spacing.cardPadding, marginTop: spacing.xl, alignItems: 'center', gap: 6 },
-  resultVal: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '800', color: colors.deepTeal },
-  resultSub: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
+  resultVal: { fontFamily: FONT_ALIASES.encode[800], fontSize: 28, fontWeight: '800', color: colors.deepTeal },
+  resultSub: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary, textAlign: 'center' },
   primary: { minHeight: dimensions.buttonHeight, paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginTop: spacing.sm, width: '100%' },
-  primaryText: { fontFamily: 'Roboto', fontSize: 14.5, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
-  section: { fontFamily: 'Roboto', fontSize: 16, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
+  primaryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14.5, fontWeight: '700', color: '#fff', flexShrink: 1, textAlign: 'center' },
+  section: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 16, fontWeight: '700', color: colors.text, marginTop: spacing.xl, marginBottom: spacing.md },
   disclaimer: { flexDirection: 'row', gap: 10, backgroundColor: colors.softBlue, borderRadius: radius.lg, padding: spacing.cardPadding, marginTop: spacing.xl, alignItems: 'flex-start' },
-  disclaimerText: { flex: 1, fontFamily: 'Roboto', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
+  disclaimerText: { flex: 1, fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, lineHeight: 18, color: colors.deepTeal },
 });

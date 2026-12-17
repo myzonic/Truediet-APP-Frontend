@@ -8,6 +8,7 @@ import { useResponsiveContentStyle } from '../../theme/responsive';
 import { findArticle, findArticleByTitle, LearnArticle } from '../../lib/learnContent';
 import { loadArticleDetail } from '../../lib/contentLibrary';
 import { loadSavedContent, saveContent, unsaveContent } from '../../lib/content';
+import { FONT_ALIASES } from '../../theme/typography';
 
 const Section = ({ heading, body }: { heading: string; body: string }) => (
   <View style={s.section}>
@@ -276,26 +277,26 @@ const s = StyleSheet.create({
   safe: { flex: 1, width: '100%', backgroundColor: colors.softBlue, alignItems: 'center' },
   content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 24, paddingBottom: 50, backgroundColor: colors.background },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontFamily: 'Roboto', fontSize: 13, color: colors.textSecondary, marginTop: 10 },
+  loadingText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, color: colors.textSecondary, marginTop: 10 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginBottom: 27 },
-  eyebrow: { fontFamily: 'Roboto', color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
-  title: { fontFamily: 'Roboto', fontSize: 30, lineHeight: 40, fontWeight: '700', color: colors.text, marginTop: 9 },
-  meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.textSecondary, marginTop: 10 },
+  eyebrow: { fontFamily: FONT_ALIASES.chivo[700], color: colors.greenInk, fontSize: 10, fontWeight: '700', letterSpacing: 1.4 },
+  title: { fontFamily: FONT_ALIASES.pliant[700], fontSize: 30, lineHeight: 40, fontWeight: '700', color: colors.text, marginTop: 9 },
+  meta: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 12, color: colors.textSecondary, marginTop: 10 },
   summary: { backgroundColor: colors.softGreen, borderRadius: 20, padding: 20, marginTop: 25 },
-  summaryLabel: { fontFamily: 'Roboto', fontSize: 10, letterSpacing: 1.2, fontWeight: '700', color: colors.greenInk },
-  summaryText: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 23, color: colors.text, marginTop: 8 },
+  summaryLabel: { fontFamily: FONT_ALIASES.chivo[600], fontSize: 10, letterSpacing: 1.2, fontWeight: '600', color: colors.greenInk },
+  summaryText: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 15, lineHeight: 23, color: colors.text, marginTop: 8 },
   section: { marginTop: 30 },
-  sectionTitle: { fontFamily: 'Roboto', fontSize: 21, fontWeight: '700', color: colors.text, marginBottom: 9 },
-  sectionBody: { fontFamily: 'Roboto', fontSize: 15, lineHeight: 25, color: colors.textSecondary },
+  sectionTitle: { fontFamily: FONT_ALIASES.chivo[700], fontSize: 21, fontWeight: '700', color: colors.text, marginBottom: 9 },
+  sectionBody: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 15, lineHeight: 25, color: colors.textSecondary },
   save: { minHeight: 56, paddingVertical: 14, borderRadius: 17, backgroundColor: colors.deepTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 34 },
-  saveText: { fontFamily: 'Roboto', fontSize: 15, fontWeight: '700', color: '#fff', marginLeft: 8 },
+  saveText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 15, fontWeight: '700', color: '#fff', marginLeft: 8 },
   pressed: { opacity: 0.82 },
-  disclaimer: { fontFamily: 'Roboto', fontSize: 10, lineHeight: 16, color: colors.textSecondary, marginTop: 18 },
+  disclaimer: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 10, lineHeight: 16, color: colors.textSecondary, marginTop: 18 },
   stateCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 24, alignItems: 'center' },
-  stateTitle: { fontFamily: 'Roboto', fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center', marginTop: 12 },
-  stateCopy: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
+  stateTitle: { fontFamily: FONT_ALIASES.pliant[800], fontSize: 18, fontWeight: '800', color: colors.text, textAlign: 'center', marginTop: 12 },
+  stateCopy: { fontFamily: FONT_ALIASES.sofia[400], fontWeight: '400', fontSize: 13, lineHeight: 20, color: colors.textSecondary, textAlign: 'center', marginTop: 8 },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 8 },
-  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal },
+  retryText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 13, fontWeight: '700', color: colors.deepTeal },
   lockCta: { minHeight: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: colors.deepTeal, paddingHorizontal: 20, marginTop: 18 },
-  lockCtaText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: '#fff', textAlign: 'center' },
+  lockCtaText: { fontFamily: FONT_ALIASES.sofia[700], fontSize: 14, fontWeight: '700', color: '#fff', textAlign: 'center' },
 });

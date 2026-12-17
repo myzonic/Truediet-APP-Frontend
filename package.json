@@ -7,7 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test scripts/podcast-qa.test.mjs scripts/plan-pricing.test.mjs scripts/notification-target.test.mjs scripts/profile-validation.test.mjs scripts/storage-inventory.test.mjs scripts/recipe-mapping.test.mjs",
+    "test": "node --test scripts/podcast-qa.test.mjs scripts/plan-pricing.test.mjs scripts/notification-target.test.mjs scripts/profile-validation.test.mjs scripts/storage-inventory.test.mjs scripts/recipe-mapping.test.mjs scripts/font-assets.test.mjs",
     "test:components": "jest --ci"
   },
   "dependencies": {
