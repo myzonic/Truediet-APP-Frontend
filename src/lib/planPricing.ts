@@ -8,6 +8,12 @@ export interface PricedPlan {
   priceCents?: number | null;
   currency?: string | null;
   interval?: string | null;
+  packageId?: string | null;
+  code?: string | null;
+  id?: string | null;
+  durationMonths?: number | null;
+  label?: string | null;
+  name?: string | null;
 }
 
 /** Formats the server price in USD, e.g. "$9 USD". A null price stays honest. */
@@ -39,6 +45,43 @@ export function planIntervalLabel(interval?: string | null): string {
 /** Membership plans are the plans with a billing interval (services are not). */
 export function isMembershipPlan(plan: PricedPlan): boolean {
   return Boolean((plan.interval || '').trim());
+}
+
+/**
+ * Stable identity used for selection and checkout. The server's `packageId`
+ * (plan code) wins over the database UUID so the identity survives reseeding.
+ */
+export function packageKey(plan: PricedPlan | null | undefined): string {
+  return plan?.packageId || plan?.code || plan?.id || '';
+}
+
+/** A single package's display name, never another package's label. */
+export function packageLabel(plan: PricedPlan | null | undefined): string {
+  if (!plan) return '';
+  if (plan.label) return `True Diet Premium - ${plan.label}`;
+  return plan.name || 'True Diet Premium';
+}
+
+/** Orders the three packages by real duration, then price. */
+export function sortPackages<T extends PricedPlan>(plans: T[]): T[] {
+  return [...plans].sort((a, b) => {
+    const months = (a.durationMonths ?? Number.MAX_SAFE_INTEGER) - (b.durationMonths ?? Number.MAX_SAFE_INTEGER);
+    if (months !== 0) return months;
+    return (a.priceCents ?? Number.MAX_SAFE_INTEGER) - (b.priceCents ?? Number.MAX_SAFE_INTEGER);
+  });
+}
+
+/**
+ * Keeps a selection only while its package still exists in the server
+ * catalogue; a stale ID is replaced by the first available package.
+ */
+export function reconcilePackageSelection(
+  current: string,
+  plans: PricedPlan[]
+): string {
+  const keys = plans.map(packageKey).filter(Boolean);
+  if (current && keys.includes(current)) return current;
+  return keys[0] || '';
 }
 
 /**

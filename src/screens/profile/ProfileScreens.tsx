@@ -40,7 +40,7 @@ import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContentState, unsaveContent } from '../../lib/content';
 import { validateNutritionProfile } from '../../lib/profileValidation';
 import { loadPlans, loadPlan, loadSubscription, startPortal, Plan } from '../../lib/subscription';
-import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction, describeCurrentTier } from '../../lib/planPricing';
+import { formatPlanPrice, planIntervalLabel, isMembershipPlan, membershipAction, describeCurrentTier, packageLabel, sortPackages } from '../../lib/planPricing';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
 import { deleteAccount, exportAccountData } from '../../lib/account';
 import { updateName } from '../../lib/auth-service';
@@ -1139,7 +1139,7 @@ export function PackagesScreen({ navigation }: any) {
     };
   }, [reloadKey]);
 
-  const membershipPlans = plans.filter(isMembershipPlan);
+  const membershipPlans = sortPackages(plans.filter(isMembershipPlan));
   const servicePlans = plans.filter((p) => !isMembershipPlan(p));
   const serviceByCode = (code: string) => servicePlans.find((p) => p.code === code);
   const openService = (code: string) => {
@@ -1385,9 +1385,11 @@ export function SubscriptionScreen({ navigation }: any) {
   const active = status === 'active' || status === 'trialing';
   const pastDue = status === 'past_due';
   const canceled = status === 'canceled';
+  const expired = status === 'expired' || Boolean(state?.subscription?.isExpired);
   const periodEnd = state?.subscription?.currentPeriodEnd;
   const cancelAtPeriodEnd = Boolean(state?.subscription?.cancelAtPeriodEnd);
-  const friendly = active ? 'Active' : pastDue ? 'Action required' : canceled ? 'Canceled' : 'Free Plan';
+  const planName = state?.plan ? packageLabel(state.plan) : '';
+  const friendly = active ? 'Active' : pastDue ? 'Action required' : canceled ? 'Canceled' : expired ? 'Expired' : 'Free Plan';
   const periodDate = periodEnd ? new Date(periodEnd).toLocaleDateString() : '';
   const action = membershipAction({ signedIn: Boolean(user), status });
 
@@ -1450,9 +1452,10 @@ export function SubscriptionScreen({ navigation }: any) {
                 <Text style={s.itemTitle}>Current plan</Text>
                 <Pill
                   label={friendly}
-                  tone={active ? 'green' : pastDue ? 'orange' : canceled ? 'danger' : 'teal'}
+                  tone={active ? 'green' : pastDue || expired ? 'orange' : canceled ? 'danger' : 'teal'}
                 />
               </View>
+              {planName ? <Text style={s.packageFeature}>{planName}</Text> : null}
               <Text style={s.itemSub}>
                 {active
                   ? cancelAtPeriodEnd
@@ -1466,7 +1469,9 @@ export function SubscriptionScreen({ navigation }: any) {
                       ? periodDate
                         ? `Access until ${periodDate}.`
                         : 'Your membership is canceled.'
-                      : 'You are on the free True Diet experience.'}
+                      : expired
+                        ? `Your membership expired${periodDate ? ` on ${periodDate}` : ''}. Renew to restore premium access.`
+                        : 'You are on the free True Diet experience.'}
               </Text>
             </View>
           ) : (

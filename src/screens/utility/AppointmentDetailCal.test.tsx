@@ -40,6 +40,10 @@ jest.mock('../../lib/planPricing', () => ({
   planIntervalLabel: jest.fn(() => ''),
   isMembershipPlan: jest.fn(() => false),
   describeCurrentTier: jest.fn(() => ''),
+  packageKey: jest.fn(() => ''),
+  packageLabel: jest.fn(() => ''),
+  sortPackages: jest.fn((plans: any[]) => plans),
+  reconcilePackageSelection: jest.fn(() => ''),
 }));
 jest.mock('../../lib/notificationInbox', () => ({
   loadNotifications: jest.fn(async () => []),
