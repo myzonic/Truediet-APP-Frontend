@@ -32,7 +32,6 @@
       "buildNumber": "1",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "True Diet uses your microphone for video nutrition consultations and when you choose to record a voice meal note. Voice notes are sent securely to True Diet for transcription into your food diary.",
-        "NSCameraUsageDescription": "True Diet uses your camera so you can join video nutrition consultations with your dietitian.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "bitcode": false,
@@ -56,9 +55,15 @@
             "compileSdkVersion": 35,
             "targetSdkVersion": 35,
             "buildToolsVersion": "35.0.0"
+          },
+          "ios": {
+            "deploymentTarget": "16.4"
           }
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-font",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

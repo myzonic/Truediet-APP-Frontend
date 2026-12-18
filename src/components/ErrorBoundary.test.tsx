@@ -31,10 +31,12 @@ test('shows the branded fallback and logs safely when a child throws', () => {
   expect(screen.getByText('Something went wrong.')).toBeTruthy();
   expect(screen.getByText(/Your account and saved data are safe/)).toBeTruthy();
 
-  const logged = spy.mock.calls.flat().join(' ');
-  // Error name only - never the message content.
-  expect(logged).toContain('Error');
-  expect(logged).not.toContain('secret-token-abc123');
+  // React 19 logs its own development component diagnostic with the thrown
+  // error. Assert the ErrorBoundary's explicit log call, which must stay safe.
+  expect(spy).toHaveBeenCalledWith('Unhandled UI error:', 'Error');
+  expect(spy.mock.calls).not.toContainEqual(
+    expect.arrayContaining(['Unhandled UI error:', 'secret-token-abc123'])
+  );
   spy.mockRestore();
 });
 
