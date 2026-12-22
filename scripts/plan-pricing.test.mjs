@@ -41,7 +41,8 @@ test('describeCurrentTier reflects the server subscription state', () => {
   assert.equal(describeCurrentTier({ status: 'trialing' }, []), 'Premium');
   assert.equal(describeCurrentTier({ status: 'free' }, []), 'Free');
   assert.equal(describeCurrentTier(null, []), 'Free');
-  assert.equal(describeCurrentTier({ status: 'canceled' }, ['premium_content']), 'Premium');
+  assert.equal(describeCurrentTier({ status: 'canceled' }, ['premium_content']), 'Free');
+  assert.equal(describeCurrentTier(undefined, ['premium_content']), 'Premium');
   assert.equal(describeCurrentTier({ status: 'past_due' }, []), 'Free');
 });
 

@@ -86,16 +86,17 @@ export function reconcilePackageSelection(
 
 /**
  * Maps the server subscription state to the tier shown on the membership
- * screen. Entitlements are the authoritative access signal; an active or
- * trialing subscription also counts.
+ * screen. Active/trialing status is authoritative once a subscription row
+ * exists; a stale entitlement must not keep an expired or canceled member
+ * looking Premium.
  */
 export function describeCurrentTier(
   subscription?: { status?: string | null } | null,
   entitlements?: string[] | null
 ): 'Free' | 'Premium' {
-  const status = (subscription?.status || 'free').toLowerCase();
+  const status = subscription?.status?.toLowerCase();
   if (status === 'active' || status === 'trialing') return 'Premium';
-  if ((entitlements || []).includes('premium_content')) return 'Premium';
+  if (!status && (entitlements || []).includes('premium_content')) return 'Premium';
   return 'Free';
 }
 
