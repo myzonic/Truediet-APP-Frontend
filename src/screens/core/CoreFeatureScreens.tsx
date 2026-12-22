@@ -791,7 +791,7 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
           now.toISOString(),
           toDate.toISOString(),
           consultation.eventTypeId,
-          consultation.visitType
+          deviceTz
         );
         if(!active) return;
 
@@ -800,7 +800,7 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
         const data=slotData?.slots||{};
         Object.keys(data).forEach((dateKey)=>{
           (data[dateKey]||[]).forEach((slotItem:any)=>{
-            const timeStr=slotItem?.time||slotItem;
+            const timeStr=slotItem?.start||slotItem?.time||slotItem;
             if(typeof timeStr!=='string'||seen.has(timeStr)) return;
             const d=new Date(timeStr);
             if(Number.isNaN(d.getTime())) return;
@@ -865,6 +865,7 @@ const request=async()=>{
         visitType,
         isoStart:start,
         bookingId:calBooking?.id,
+        bookingUid:calBooking?.uid,
         meetingUrl:canShowMeetingUrl(visitType,calBooking?.meetingUrl)?calBooking?.meetingUrl:null,
         phoneNumber:visitType==='phone'?normalizedPhone||undefined:undefined,
       };

@@ -23,12 +23,14 @@ export interface CalConfig {
 }
 
 export interface CalSlot {
-  time: string;
+  start: string;
+  end?: string;
+  time?: string;
 }
 
 export interface CalBookingResult {
   id?: string | number;
-  uid?: string;
+  uid: string;
   title?: string;
   startTime: string;
   endTime?: string;
@@ -111,13 +113,11 @@ export async function getCalAvailableSlots(
   dateFrom: string,
   dateTo: string,
   eventTypeId?: string | number,
-  visitType?: CalVisitType
+  timeZone = 'UTC'
 ): Promise<{ slots: Record<string, CalSlot[]> }> {
   const { apiFetch } = await import('./api-client');
-  const params = new URLSearchParams({ dateFrom, dateTo });
-  if (visitType) {
-    params.set('visitType', visitType);
-  } else if (eventTypeId) {
+  const params = new URLSearchParams({ start: dateFrom, end: dateTo, timeZone });
+  if (eventTypeId) {
     params.set('eventTypeId', String(eventTypeId));
   }
   return apiFetch<{ slots: Record<string, CalSlot[]> }>(`/api/cal/slots?${params.toString()}`, { method: 'GET' });
