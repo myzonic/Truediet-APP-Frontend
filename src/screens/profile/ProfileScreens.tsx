@@ -1231,7 +1231,7 @@ export function PackagesScreen({ navigation }: any) {
       <View style={s.notice}>
         <Info size={18} color={colors.deepTeal} />
         <Text style={s.noticeText}>
-          Prices are shown in USD from True Diet's official plan list. Payment isn't available in the app yet - your dietitian confirms pricing and enrolment before any charge.
+          Prices are shown in USD from True Diet's official plan list. Payment isn't available in the app yet — your dietitian confirms pricing and enrollment before any charge.
         </Text>
       </View>
     </Page>

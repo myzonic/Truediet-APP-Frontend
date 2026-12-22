@@ -32,9 +32,9 @@ const FOOD_SWAPS: OriginalFood[] = [
     category: 'Dairy',
     nutrition: '150 kcal · 8g protein · 12g carbs · 8g fat per cup',
     swaps: [
-      { name: 'Unsweetened Soy Milk', reason: 'Dairy-free / Closest protein match', nutritionComparison: '80 kcal · 7g protein · 4g carbs · 4g fat', allergens: 'Soy' },
+      { name: 'Unsweetened Soy Milk', reason: 'Dairy-free with similar protein', nutritionComparison: '80 kcal · 7g protein · 4g carbs · 4g fat', allergens: 'Soy' },
       { name: 'Fortified Oat Milk', reason: 'Creamy texture for coffee & oats', nutritionComparison: '120 kcal · 3g protein · 16g carbs · 5g fat', allergens: 'Gluten (unless certified GF)' },
-      { name: 'Unsweetened Almond Milk', reason: 'Lighter calorie & lower carb option', nutritionComparison: '30 kcal · 1g protein · 1g carbs · 2.5g fat', allergens: 'Tree nuts' },
+      { name: 'Unsweetened Almond Milk', reason: 'Lower-calorie, lower-carbohydrate option', nutritionComparison: '30 kcal · 1g protein · 1g carbs · 2.5g fat', allergens: 'Tree nuts' },
     ],
   },
   {
@@ -44,7 +44,7 @@ const FOOD_SWAPS: OriginalFood[] = [
     nutrition: '80 kcal · 3g protein · 15g carbs · 1g fiber per slice',
     swaps: [
       { name: 'Sprouted Whole Grain Bread', reason: 'Higher fiber & slower digestion', nutritionComparison: '80 kcal · 5g protein · 15g carbs · 3g fiber', allergens: 'Wheat / Gluten' },
-      { name: 'Certified Gluten-Free Seeded Bread', reason: 'Celiac / gluten intolerance safe', nutritionComparison: '110 kcal · 3g protein · 18g carbs · 3g fiber', allergens: 'None (check label for eggs/seeds)' },
+      { name: 'Certified Gluten-Free Seeded Bread', reason: 'Option to consider when avoiding gluten', nutritionComparison: '110 kcal · 3g protein · 18g carbs · 3g fiber', allergens: 'Check the label for eggs, seeds, and cross-contact statements' },
       { name: 'Corn Tortillas (2 small)', reason: 'Naturally gluten-free whole grain', nutritionComparison: '100 kcal · 2g protein · 21g carbs · 2.5g fiber', allergens: 'None' },
     ],
   },
@@ -61,12 +61,12 @@ const FOOD_SWAPS: OriginalFood[] = [
   },
   {
     id: 'sour-cream',
-    name: 'Sour Cream / HeavyMayo',
+    name: 'Sour Cream / Mayonnaise',
     category: 'Condiments & Fats',
     nutrition: '60–90 kcal · 1g protein · 6–10g fat per 2 tbsp',
     swaps: [
       { name: 'Plain Greek Yogurt', reason: 'Higher protein, tangy swap for dips & toppings', nutritionComparison: '35 kcal · 5g protein · 1g fat per 2 tbsp', allergens: 'Dairy' },
-      { name: 'Mashed Avocado', reason: 'Dairy-free, heart-healthy monounsaturated fat', nutritionComparison: '50 kcal · 0.6g protein · 4.5g unsaturated fat', allergens: 'None' },
+      { name: 'Mashed Avocado', reason: 'Dairy-free source of mostly unsaturated fat', nutritionComparison: '50 kcal · 0.6g protein · 4.5g unsaturated fat', allergens: 'None' },
     ],
   },
   {

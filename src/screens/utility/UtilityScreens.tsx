@@ -280,7 +280,7 @@ export function FreePremiumScreen({navigation}:any){
           })}
         </View>:<Text style={s.priceNote}>Premium pricing is shown at checkout.</Text>}
       </View>
-      {!paymentsConfigured?<Text style={s.note}>Online payment isn't available yet. Your dietitian confirms pricing and enrolment before any charge.</Text>:null}
+      {!paymentsConfigured?<Text style={s.note}>Online payment isn't available yet. Your dietitian confirms pricing and enrollment before any charge.</Text>:null}
       <Pressable style={[s.cta,user&&!selectedPlan?s.ctaOff:null]} onPress={explore} disabled={Boolean(user)&&!selectedPlan} accessibilityRole="button" accessibilityLabel={user?'Continue with the selected membership package':'Sign in to explore membership'} accessibilityHint={user?'Opens checkout for the selected package':'Opens the sign-in screen'}>
         <Text style={s.ctaText}>Explore Membership</Text>
       </Pressable>
@@ -291,9 +291,16 @@ export function FreePremiumScreen({navigation}:any){
 export function CheckoutScreen({navigation,route}:any){
   const plan=route.params?.plan;
   const [loading,setLoading]=useState(false);
+  const [paymentsConfigured,setPaymentsConfigured]=useState<boolean|null>(null);
+  useEffect(()=>{
+    let active=true;
+    loadPlans().then((result)=>{if(active)setPaymentsConfigured(Boolean(result?.paymentsConfigured));}).catch(()=>{if(active)setPaymentsConfigured(false);});
+    return ()=>{active=false;};
+  },[]);
   const begin=async()=>{
     if(loading)return;
     if(!plan){Alert.alert('Choose a package','Select a membership package before continuing.');return;}
+    if(paymentsConfigured!==true){Alert.alert('Online billing unavailable','Online billing is not available in the app yet. Contact True Diet to confirm pricing and enrollment.');return;}
     setLoading(true);
     try{
       // Only the stable package identity is sent; the server owns price and duration.
@@ -304,7 +311,8 @@ export function CheckoutScreen({navigation,route}:any){
       Alert.alert('Checkout unavailable',e?.message||'Secure checkout could not be started. Please try again later.');
     }finally{setLoading(false);}
   };
-  return <Shell navigation={navigation}><Text style={s.eyebrow}>CHECKOUT</Text><Text style={s.title}>Complete your membership.</Text><Text style={s.copy}>Review your selection and continue to a secure checkout. Payment is handled by our payment provider — True Diet never stores your card details.</Text><View style={s.summary}><View style={s.summaryRow}><Text style={s.summaryLabel}>Plan</Text><Text style={s.summaryValue}>{plan?packageLabel(plan):'No package selected'}</Text></View>{plan?.interval?<View style={s.summaryRow}><Text style={s.summaryLabel}>Billing</Text><Text style={s.summaryValue}>{planIntervalLabel(plan.interval)}</Text></View>:null}{plan?<View style={s.summaryRow}><Text style={s.summaryLabel}>Price</Text><Text style={s.summaryValue}>{formatPlanPrice(plan)}</Text></View>:null}<View style={[s.summaryRow,s.summaryLast]}><Text style={s.summaryLabel}>Payment</Text><Text style={s.summaryValue}>Secure provider checkout</Text></View></View><View style={s.secure}><LockKeyhole size={19} color={colors.deepTeal}/><Text style={s.secureText}>Card details are entered on the provider’s secure page, not inside the app.</Text></View><Pressable style={[s.cta,!plan?s.ctaOff:null]} onPress={begin} disabled={loading||!plan}>{loading?<ActivityIndicator color="#fff"/>:<><CreditCard size={18} color="#fff"/><Text style={s.ctaText}>Continue to Secure Checkout</Text></>}</Pressable></Shell>;
+  const billingReady=paymentsConfigured===true;
+  return <Shell navigation={navigation}><Text style={s.eyebrow}>MEMBERSHIP</Text><Text style={s.title}>{billingReady?'Complete your membership.':'Membership details'}</Text><Text style={s.copy}>{billingReady?'Review your selection and continue to secure checkout. Payment is handled by our provider — True Diet never stores your card details.':'Online billing is not available in the app yet. Your dietitian will confirm pricing and enrollment before any charge.'}</Text><View style={s.summary}><View style={s.summaryRow}><Text style={s.summaryLabel}>Plan</Text><Text style={s.summaryValue}>{plan?packageLabel(plan):'No package selected'}</Text></View>{plan?.interval?<View style={s.summaryRow}><Text style={s.summaryLabel}>Billing</Text><Text style={s.summaryValue}>{planIntervalLabel(plan.interval)}</Text></View>:null}{plan?<View style={s.summaryRow}><Text style={s.summaryLabel}>Price</Text><Text style={s.summaryValue}>{formatPlanPrice(plan)}</Text></View>:null}<View style={[s.summaryRow,s.summaryLast]}><Text style={s.summaryLabel}>Payment</Text><Text style={s.summaryValue}>{billingReady?'Secure provider checkout':'Contact True Diet'}</Text></View></View>{billingReady?<View style={s.secure}><LockKeyhole size={19} color={colors.deepTeal}/><Text style={s.secureText}>Card details are entered on the provider’s secure page, not inside the app.</Text></View>:null}<Pressable style={[s.cta,(!plan||!billingReady)&&s.ctaOff]} onPress={begin} disabled={loading||!plan||!billingReady} accessibilityRole="button" accessibilityState={{disabled:loading||!plan||!billingReady}}>{loading?<ActivityIndicator color="#fff"/>:<><CreditCard size={18} color="#fff"/><Text style={s.ctaText}>{billingReady?'Continue to Secure Checkout':'Online Billing Unavailable'}</Text></>}</Pressable></Shell>;
 }
 
 export function WebinarConfirmationScreen({navigation,route}:any){
