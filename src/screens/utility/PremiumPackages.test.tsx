@@ -156,30 +156,29 @@ test('a failed catalogue load shows an error and retry recovers', async () => {
   await waitFor(() => expect(screen.getByText('$9 USD')).toBeTruthy());
 });
 
-test('checkout displays the selected package and sends only its stable ID', async () => {
+test('checkout keeps the selected package visible while billing is unavailable', async () => {
   render(<CheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} route={{ params: { plan: sixMonths } }} />);
 
   expect(screen.getByText('True Diet Premium - 6 Months')).toBeTruthy();
   expect(screen.getByText('$45 USD')).toBeTruthy();
   expect(screen.getByText('One payment covering 6 months')).toBeTruthy();
 
-  fireEvent.press(screen.getByText('Continue to Secure Checkout'));
-  await waitFor(() => expect(startCheckout).toHaveBeenCalledWith('premium-6-months'));
+  fireEvent.press(screen.getByText('Online Billing Unavailable'));
+  expect(startCheckout).not.toHaveBeenCalled();
 });
 
-test('monthly checkout never sends another package ID', async () => {
+test('monthly checkout keeps billing disabled until the provider is configured', async () => {
   render(<CheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} route={{ params: { plan: monthly } }} />);
 
   expect(screen.getByText('$9 USD')).toBeTruthy();
-  fireEvent.press(screen.getByText('Continue to Secure Checkout'));
-  await waitFor(() => expect(startCheckout).toHaveBeenCalledWith('premium'));
-  expect(startCheckout).not.toHaveBeenCalledWith('premium-6-months');
+  fireEvent.press(screen.getByText('Online Billing Unavailable'));
+  expect(startCheckout).not.toHaveBeenCalled();
 });
 
 test('checkout without a package cannot start a checkout call', () => {
   render(<CheckoutScreen navigation={{ navigate: jest.fn(), goBack: jest.fn() }} route={{ params: {} }} />);
 
   expect(screen.getByText('No package selected')).toBeTruthy();
-  fireEvent.press(screen.getByText('Continue to Secure Checkout'));
+  fireEvent.press(screen.getByText('Online Billing Unavailable'));
   expect(startCheckout).not.toHaveBeenCalled();
 });

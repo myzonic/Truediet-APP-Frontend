@@ -62,7 +62,7 @@
   "jest": {
     "preset": "jest-expo",
     "testMatch": [
-      "<rootDir>/src/**/*.test.tsx"
+      "**/*.test.tsx"
     ]
   },
   "private": true

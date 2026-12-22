@@ -152,7 +152,7 @@ test('phone selection fetches phone availability and requires a valid number', a
     expect.any(String),
     expect.any(String),
     7621486,
-    'video'
+    'America/Chicago'
   );
 
   fireEvent.press(screen.getByLabelText('Phone Call: direct voice consultation to your phone'));
@@ -161,7 +161,7 @@ test('phone selection fetches phone availability and requires a valid number', a
       expect.any(String),
       expect.any(String),
       7735026,
-      'phone'
+      'America/Chicago'
     )
   );
   await waitFor(() => expect(screen.getByLabelText(/ at /)).toBeTruthy());
@@ -283,7 +283,7 @@ test('cross-wired phone configuration is rejected before any booking call', asyn
     expect.any(String),
     expect.any(String),
     7621486,
-    'video'
+    'America/Chicago'
   );
   expect(bookingMock).not.toHaveBeenCalled();
 });
