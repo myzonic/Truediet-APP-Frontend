@@ -128,6 +128,7 @@ export function TelehealthScreen({navigation}:any){
   const [slotsError, setSlotsError] = useState('');
 const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:string}[]>([]);
   const [choice, setChoice] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   // The booker's IANA time zone (detected from the device). Sent with the
   // booking so Cal.com stores and emails times in the member's own zone.
   const deviceTz=Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -159,12 +160,17 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
       setChoice('');
       try{
         const consultation=calConfig.consultations?.[visitType==='phone'?'phone':'video'];
+        if(!consultation?.configured||!consultation.eventTypeId){
+          setSlotsError(visitType==='phone'?'Phone consultations are not available yet. Please choose a video visit.':'Video consultations are not configured yet.');
+          setLoadingSlots(false);
+          return;
+        }
         const eventTypeId=consultation?.eventTypeId||calConfig.eventTypeId;
         const now=new Date();
         const toDate=new Date();
         toDate.setDate(toDate.getDate()+14);
 
-        const slotData=await getCalAvailableSlots(now.toISOString(),toDate.toISOString(),eventTypeId);
+        const slotData=await getCalAvailableSlots(now.toISOString(),toDate.toISOString(),eventTypeId,deviceTz);
         if(!active) return;
 
         const flat:{key:string;label:string;iso:string}[]=[];
@@ -172,7 +178,7 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
         const data=slotData?.slots||{};
         Object.keys(data).forEach((dateKey)=>{
           (data[dateKey]||[]).forEach((slotItem:any)=>{
-            const timeStr=slotItem?.time||slotItem;
+            const timeStr=slotItem?.start||slotItem?.time||slotItem;
             if(typeof timeStr!=='string'||seen.has(timeStr)) return;
             const d=new Date(timeStr);
             if(Number.isNaN(d.getTime())) return;
@@ -198,6 +204,10 @@ const [slotOptions, setSlotOptions] = useState<{key:string;label:string;iso:stri
 
 const request=async()=>{
     if(booking||!choice) return;
+    if(visitType==='phone'&&!/^\+[1-9]\d{7,14}$/.test(phoneNumber.trim())){
+      Alert.alert('Phone number required','Enter your phone number in international format, for example +923001234567.');
+      return;
+    }
     setBooking(true);
 
     const selected=slotOptions.find((option)=>option.key===choice);
@@ -214,6 +224,7 @@ const request=async()=>{
             eventTypeId:consultation?.eventTypeId||calConfig.eventTypeId,
             start,
             timeZone:deviceTz,
+            phoneNumber:visitType==='phone'?phoneNumber.trim():undefined,
             notes:`${visitType==='phone'?'Phone consultation':'HD Video consultation'} via True Diet Telehealth.`,
           });
         }catch(e:any){
@@ -226,6 +237,7 @@ const request=async()=>{
         visitType,
         isoStart:start,
         bookingId:calBooking?.id,
+        bookingUid:calBooking?.uid,
         meetingUrl:calBooking?.meetingUrl,
       };
 
@@ -305,6 +317,14 @@ const request=async()=>{
       </View>
 
       <Text style={s.label}>Select an available time</Text>
+
+      {visitType==='phone'?(
+        <>
+          <Text style={s.label}>Phone number</Text>
+          <TextInput value={phoneNumber} onChangeText={setPhoneNumber} keyboardType="phone-pad" placeholder="+92 300 1234567" placeholderTextColor={colors.muted} style={s.textArea}/>
+          <Text style={s.desc}>Use international format so your dietitian can reach you.</Text>
+        </>
+      ):null}
 
       {loadingSlots?(
         <View style={{paddingVertical:24,alignItems:'center'}}>

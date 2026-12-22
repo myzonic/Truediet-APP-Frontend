@@ -8,6 +8,7 @@ export interface StoredAppointment {
   slot: string;
   visitType: 'video' | 'phone';
   bookingId?: string | number;
+  bookingUid?: string;
   meetingUrl?: string;
   isoStart?: string;
   status?: string;
@@ -18,6 +19,7 @@ export interface AppointmentInput {
   slot: string;
   visitType: 'video' | 'phone';
   bookingId?: string | number;
+  bookingUid?: string;
   meetingUrl?: string;
   isoStart?: string;
 }
@@ -36,6 +38,7 @@ export async function saveAppointment(input: AppointmentInput): Promise<StoredAp
     slot: input.slot,
     visitType: input.visitType,
     bookingId: input.bookingId ?? saved?.bookingId,
+    bookingUid: input.bookingUid ?? saved?.bookingUid,
     meetingUrl: input.meetingUrl ?? saved?.meetingUrl,
       isoStart: input.isoStart ?? saved?.isoStart,
     status: saved?.status,
@@ -64,6 +67,7 @@ export async function loadAppointment(): Promise<StoredAppointment | null> {
         slot: res.appointment.slot,
         visitType: res.appointment.visitType === 'phone' ? 'phone' : 'video',
         bookingId: res.appointment.bookingId ?? undefined,
+        bookingUid: res.appointment.bookingUid ?? undefined,
         meetingUrl: res.appointment.meetingUrl ?? undefined,
               isoStart: res.appointment.isoStart ?? undefined,
         status: res.appointment.status,
@@ -93,6 +97,7 @@ export async function listAppointments(): Promise<StoredAppointment[]> {
     slot: row.slot,
     visitType: row.visitType === 'phone' ? 'phone' : 'video',
     bookingId: row.bookingId ?? undefined,
+    bookingUid: row.bookingUid ?? undefined,
     meetingUrl: row.meetingUrl ?? undefined,
       isoStart: row.isoStart ?? undefined,
     status: row.status,

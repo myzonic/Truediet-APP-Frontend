@@ -1,7 +1,10 @@
 export interface CalConsultationConfig {
   type: 'video' | 'phone';
   label?: string;
+  configured?: boolean;
   eventTypeId?: string | number;
+  bookingUrl?: string;
+  phoneNumberRequired?: boolean;
 }
 
 export interface CalConfig {
@@ -18,12 +21,13 @@ export interface CalConfig {
 }
 
 export interface CalSlot {
-  time: string;
+  start: string;
+  end?: string;
 }
 
 export interface CalBookingResult {
   id?: string | number;
-  uid?: string;
+  uid: string;
   title?: string;
   startTime: string;
   endTime?: string;
@@ -37,9 +41,9 @@ export async function getCalConfig(): Promise<CalConfig> {
   return apiFetch<CalConfig>('/api/cal/config', { method: 'GET' });
 }
 
-export async function getCalAvailableSlots(dateFrom: string, dateTo: string, eventTypeId?: string | number): Promise<{ slots: Record<string, CalSlot[]> }> {
+export async function getCalAvailableSlots(dateFrom: string, dateTo: string, eventTypeId?: string | number, timeZone?: string): Promise<{ slots: Record<string, CalSlot[]> }> {
   const { apiFetch } = await import('./api-client');
-  const params = new URLSearchParams({ dateFrom, dateTo });
+  const params = new URLSearchParams({ start: dateFrom, end: dateTo, timeZone: timeZone || 'UTC' });
   if (eventTypeId) {
     params.set('eventTypeId', String(eventTypeId));
   }
@@ -53,6 +57,7 @@ export async function createCalBooking(payload: {
   email?: string;
   notes?: string;
   timeZone?: string;
+  phoneNumber?: string;
 }): Promise<CalBookingResult> {
   const { apiFetch } = await import('./api-client');
   return apiFetch<CalBookingResult>('/api/cal/bookings', {
