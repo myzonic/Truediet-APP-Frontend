@@ -57,15 +57,24 @@ jobs:
         run: npm ci --prefix server
 
       - name: Run frontend static tests
+        id: frontend_static
+        continue-on-error: true
         run: npm test
 
       - name: Run frontend component tests
+        id: frontend_components
+        continue-on-error: true
         run: npm run test:components -- --runInBand
 
       - name: Build backend
+        id: backend_build
+        continue-on-error: true
         run: npm run build --prefix server
 
       - name: Run backend compiled tests
+        id: backend_tests
+        if: always()
+        continue-on-error: true
         run: >-
           node --test
           server/dist/lib/validation.test.js
@@ -78,11 +87,38 @@ jobs:
           server/dist/lib/premiumAccess.test.js
 
       - name: Run complete Playwright API project
+        id: playwright_api
+        if: always()
+        continue-on-error: true
         env:
           TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
           TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
           QA_API_PORT: '3100'
         run: npx playwright test --project=api
+
+      - name: Report suite outcomes and fail if any suite failed
+        if: always()
+        env:
+          FRONTEND_STATIC: ${{ steps.frontend_static.outcome }}
+          FRONTEND_COMPONENTS: ${{ steps.frontend_components.outcome }}
+          BACKEND_BUILD: ${{ steps.backend_build.outcome }}
+          BACKEND_TESTS: ${{ steps.backend_tests.outcome }}
+          PLAYWRIGHT_API: ${{ steps.playwright_api.outcome }}
+        shell: bash
+        run: |
+          {
+            echo '### TrueDiet isolated regression outcomes'
+            echo "- Frontend static: ${FRONTEND_STATIC}"
+            echo "- Frontend components: ${FRONTEND_COMPONENTS}"
+            echo "- Backend build: ${BACKEND_BUILD}"
+            echo "- Backend compiled tests: ${BACKEND_TESTS}"
+            echo "- Playwright API: ${PLAYWRIGHT_API}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$FRONTEND_STATIC" != success || "$FRONTEND_COMPONENTS" != success || \
+                "$BACKEND_BUILD" != success || "$BACKEND_TESTS" != success || \
+                "$PLAYWRIGHT_API" != success ]]; then
+            exit 1
+          fi
 
       - name: Clean up QA server processes
         if: always()
