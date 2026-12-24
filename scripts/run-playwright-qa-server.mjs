@@ -53,7 +53,7 @@ child.once('exit', (code, signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(healthTimer);
-  const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-10).join(' | '));
+  const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-50).join(' | '));
   const message = `QA server exited (${signal || `code ${code}`}). ${tail}`.slice(0, 1800);
   writeStatus('exited', message);
   writeSummary(`QA server exited before readiness: ${message}`);
@@ -80,7 +80,7 @@ healthTimer = setInterval(async () => {
     // Keep waiting while the disposable database migrates and seeds.
   }
   if (healthChecks >= 120) {
-    const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-10).join(' | '));
+    const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-50).join(' | '));
     writeStatus('health-timeout', tail);
     writeSummary(`QA API health timed out for ${healthUrl}: ${tail}`);
     console.log(`::error title=QA health check timed out::No healthy database/API response from ${healthUrl}. ${tail}`.slice(0, 1800));
