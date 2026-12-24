@@ -85,6 +85,7 @@ jobs:
           server/dist/lib/cal.test.js
           server/dist/lib/subscriptionPackages.test.js
           server/dist/lib/premiumAccess.test.js
+          server/scripts/migration-journal.test.mjs
 
       - name: Verify complete Playwright API test discovery
         id: playwright_discovery
