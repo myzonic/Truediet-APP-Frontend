@@ -11,11 +11,16 @@ const child = spawn(process.execPath, ['--import', 'tsx', serverScript], {
 
 let shuttingDown = false;
 let stderrTail = '';
+let stdoutTail = '';
+let ready = false;
+let healthChecks = 0;
+let healthTimer;
 const redact = (text) =>
   text.replace(/(?:postgres(?:ql)?:\/\/)[^\s"']+/gi, 'postgresql://[redacted]');
 const emit = (chunk, stream) => {
   const text = chunk.toString();
   if (stream === process.stderr) stderrTail = `${stderrTail}${text}`.slice(-6000);
+  else stdoutTail = `${stdoutTail}${text}`.slice(-6000);
   stream.write(text);
 };
 child.stdout.on('data', (chunk) => emit(chunk, process.stdout));
@@ -23,6 +28,7 @@ child.stderr.on('data', (chunk) => emit(chunk, process.stderr));
 
 child.once('error', (error) => {
   if (shuttingDown) return;
+  clearInterval(healthTimer);
   const message = redact(`${error.name}: ${error.message}`);
   console.log(`::error title=QA API server failed to start::${message}`);
   process.exitCode = 1;
@@ -30,14 +36,43 @@ child.once('error', (error) => {
 
 child.once('exit', (code, signal) => {
   if (shuttingDown) return;
-  const tail = redact(stderrTail.split(/\r?\n/).filter(Boolean).slice(-8).join(' | '));
+  shuttingDown = true;
+  clearInterval(healthTimer);
+  const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-10).join(' | '));
   const message = `QA server exited (${signal || `code ${code}`}). ${tail}`.slice(0, 1800);
   console.log(`::error title=QA API server exited before Playwright readiness::${message}`);
   process.exitCode = code && code !== 0 ? code : 1;
 });
 
+const apiPort = Number(process.env.QA_API_PORT || 3100);
+const healthUrl = `http://127.0.0.1:${apiPort}/health`;
+healthTimer = setInterval(async () => {
+  if (ready || shuttingDown) return;
+  healthChecks += 1;
+  try {
+    const response = await fetch(healthUrl, { signal: AbortSignal.timeout(2000) });
+    if (response.ok) {
+      ready = true;
+      console.log('::notice title=QA database health::PostgreSQL connection and migrated schema passed the API health check.');
+      clearInterval(healthTimer);
+      return;
+    }
+  } catch {
+    // Keep waiting while the disposable database migrates and seeds.
+  }
+  if (healthChecks >= 120) {
+    const tail = redact(`${stdoutTail}\n${stderrTail}`.split(/\r?\n/).filter(Boolean).slice(-10).join(' | '));
+    console.log(`::error title=QA health check timed out::No healthy database/API response from ${healthUrl}. ${tail}`.slice(0, 1800));
+    clearInterval(healthTimer);
+    shuttingDown = true;
+    child.kill('SIGTERM');
+    process.exitCode = 1;
+  }
+}, 1000);
+
 const stop = () => {
   shuttingDown = true;
+  clearInterval(healthTimer);
   if (child.exitCode === null) child.kill('SIGTERM');
 };
 process.once('SIGTERM', stop);
