@@ -93,7 +93,21 @@ jobs:
         env:
           TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
           TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
-        run: npx playwright test --project=api --list
+        shell: bash
+        run: |
+          npx playwright test --project=api --list > playwright-discovery.txt 2>&1
+          cat playwright-discovery.txt
+          discovery=$(grep -E '^Total: [0-9]+ tests in [0-9]+ files$' playwright-discovery.txt | tail -n 1 || true)
+          if [[ -z "$discovery" ]]; then
+            echo '::error title=Playwright API discovery::The API project did not report a discovered-test total.'
+            exit 1
+          fi
+          echo "::notice title=Playwright API discovery::$discovery"
+          count=$(printf '%s' "$discovery" | awk '{print $2}')
+          if [[ "$count" -lt 1 ]]; then
+            echo '::error title=Playwright API discovery::No API tests were discovered.'
+            exit 1
+          fi
 
       - name: Run complete Playwright API project
         id: playwright_api
