@@ -102,6 +102,7 @@ jobs:
         env:
           TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
           TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
+          TRUEDIET_PLAYWRIGHT_API_ONLY: 'true'
           QA_API_PORT: '3100'
           PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-api-results.json
         run: npx playwright test --project=api --reporter=list,json

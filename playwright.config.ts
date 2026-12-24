@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 // ./server directory inside the frontend worktree.
 const frontendDir = __dirname;
 const qaServerDir = resolve(frontendDir, process.env.TRUEDIET_QA_SERVER_DIR || 'server');
+const includeWebUiServer = process.env.TRUEDIET_PLAYWRIGHT_API_ONLY !== 'true';
 
 /**
  * Screen 26 QA:
@@ -33,12 +34,16 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 240_000,
     },
-    {
-      command: 'node e2e/serve-dist.mjs',
-      url: 'http://127.0.0.1:8082',
-      reuseExistingServer: true,
-      timeout: 30_000,
-    },
+    ...(includeWebUiServer
+      ? [
+          {
+            command: 'node e2e/serve-dist.mjs',
+            url: 'http://127.0.0.1:8082',
+            reuseExistingServer: true,
+            timeout: 30_000,
+          },
+        ]
+      : []),
   ],
   projects: [
     {
