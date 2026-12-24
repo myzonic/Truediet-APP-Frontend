@@ -156,7 +156,7 @@ export const learnTopics: LearnTopic[] = [
         id: "mn-1",
         title: "Protein: context over hype",
         readTime: "7 min",
-        summary: "Why protein matters, and how much is usually enough.",
+        summary: "Why protein matters and why individual needs differ.",
         sections: [
           {
             heading: "Why protein matters",
@@ -247,8 +247,8 @@ export const learnTopics: LearnTopic[] = [
         summary: "How to look past front-of-pack wording.",
         sections: [
           {
-            heading: "Front of pack sells",
-            body: "Terms like \"natural\", \"light\", or \"made with real fruit\" are marketing. They are often not strongly regulated and do not necessarily indicate a healthier choice.",
+            heading: "Read claims in context",
+            body: "Some front-of-package phrases, such as \"light,\" have defined criteria under U.S. labeling rules. Other wording may have broader or less specific meanings. Read the Nutrition Facts panel and ingredient list to understand a product in context; a front-label claim alone does not show whether it fits your needs.",
           },
           {
             heading: "The ingredient list",
