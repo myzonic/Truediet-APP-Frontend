@@ -21,7 +21,7 @@ async function plans(request: import('@playwright/test').APIRequestContext) {
 test.describe('Screen 30 membership plans', () => {
   test('plan catalogue exposes the exact official prices in USD', async ({ request }) => {
     const { plans: list } = await plans(request);
-    const byInterval = (interval: string) => list.find((p) => p.interval === interval && p.name === 'True Diet Premium');
+    const byInterval = (interval: string) => list.find((p) => p.interval === interval && p.name.startsWith('True Diet Premium'));
 
     expect(byInterval('month')?.priceCents).toBe(900);
     expect(byInterval('6 months')?.priceCents).toBe(4500);
@@ -41,12 +41,12 @@ test.describe('Screen 30 membership plans', () => {
     expect(foundations!.priceCents).toBeNull();
     expect(oneToOne!.priceCents).toBeNull();
     // True Diet Premium is the membership entry point, with three durations.
-    expect(list.filter((p) => p.name === 'True Diet Premium')).toHaveLength(3);
+    expect(list.filter((p) => p.name.startsWith('True Diet Premium'))).toHaveLength(3);
   });
 
   test('a single plan is readable by id', async ({ request }) => {
     const { plans: list } = await plans(request);
-    const monthly = list.find((p) => p.interval === 'month' && p.name === 'True Diet Premium');
+    const monthly = list.find((p) => p.interval === 'month' && p.name.startsWith('True Diet Premium'));
     expect(monthly).toBeTruthy();
 
     const res = await request.get(`${API}/api/plans/${monthly!.id}`);

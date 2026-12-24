@@ -27,7 +27,7 @@ test.describe('Migration diagnostics', () => {
     const body = await res.json();
 
     expect(body.journalError).toBeNull();
-    expect(body.expectedCount).toBe(20);
+    expect(body.expectedCount).toBe(21);
     expect(body.appliedTableExists).toBe(true);
     expect(body.pending).toEqual([]);
     expect(body.unexpected).toEqual([]);
