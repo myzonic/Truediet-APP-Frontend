@@ -29,29 +29,38 @@ if (existsSync(jestPath)) {
 const playwrightPath = 'playwright-api-results.json';
 if (existsSync(playwrightPath)) {
   const report = JSON.parse(readFileSync(playwrightPath, 'utf8'));
-  const stats = report.stats || {};
-  const passed = Number(stats.expected || 0);
-  const failed = Number(stats.unexpected || 0);
-  const skipped = Number(stats.skipped || 0);
-  const flaky = Number(stats.flaky || 0);
-  const total = Number(stats.total ?? passed + failed + skipped + flaky);
+  const counts = { expected: 0, unexpected: 0, skipped: 0, flaky: 0 };
+  const visit = (suite) => {
+    for (const spec of suite.specs || []) {
+      for (const test of spec.tests || []) {
+        if (Object.hasOwn(counts, test.status)) counts[test.status] += 1;
+      }
+    }
+    for (const child of suite.suites || []) visit(child);
+  };
+  for (const suite of report.suites || []) visit(suite);
+  const passed = counts.expected;
+  const failed = counts.unexpected;
+  const skipped = counts.skipped;
+  const flaky = counts.flaky;
+  const total = passed + failed + skipped + flaky;
   const line = `Playwright API: ${passed} passed, ${failed} failed, ${skipped} skipped, ${flaky} flaky (${total} total).`;
   notice('Playwright API results', line);
   summary.push(`- ${line}`);
   if (failed || flaky) {
     error('Playwright API failures', line);
-    const visit = (suite, parents = []) => {
+    const visitFailing = (suite, parents = []) => {
       const titles = suite.title ? [...parents, suite.title] : parents;
       for (const spec of suite.specs || []) {
         for (const test of spec.tests || []) {
-          if (test.results?.some((result) => result.status === 'failed')) {
+          if (test.status === 'unexpected' || test.status === 'flaky') {
             error('Playwright failing test', `${[...titles, spec.title].join(' › ')} (${spec.file})`);
           }
         }
       }
-      for (const child of suite.suites || []) visit(child, titles);
+      for (const child of suite.suites || []) visitFailing(child, titles);
     };
-    for (const suite of report.suites || []) visit(suite);
+    for (const suite of report.suites || []) visitFailing(suite);
   }
 } else {
   summary.push('- Playwright API report was not produced.');

@@ -121,6 +121,7 @@ const testConfig = {
 };
 
 const testSlots = { slots: { '2026-12-20': [{ time: '2026-12-20T15:00:00.000Z' }] } };
+const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
 
 function renderScreen(navigation: any = { navigate: jest.fn(), goBack: jest.fn() }) {
   return { navigation, ...render(<TelehealthScreen navigation={navigation} />) };
@@ -152,7 +153,7 @@ test('phone selection fetches phone availability and requires a valid number', a
     expect.any(String),
     expect.any(String),
     7621486,
-    'America/Chicago'
+    deviceTimeZone
   );
 
   fireEvent.press(screen.getByLabelText('Phone Call: direct voice consultation to your phone'));
@@ -161,7 +162,7 @@ test('phone selection fetches phone availability and requires a valid number', a
       expect.any(String),
       expect.any(String),
       7735026,
-      'America/Chicago'
+      deviceTimeZone
     )
   );
   await waitFor(() => expect(screen.getByLabelText(/ at /)).toBeTruthy());
@@ -283,7 +284,7 @@ test('cross-wired phone configuration is rejected before any booking call', asyn
     expect.any(String),
     expect.any(String),
     7621486,
-    'America/Chicago'
+    deviceTimeZone
   );
   expect(bookingMock).not.toHaveBeenCalled();
 });
