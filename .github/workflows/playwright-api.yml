@@ -64,7 +64,7 @@ jobs:
       - name: Run frontend component tests
         id: frontend_components
         continue-on-error: true
-        run: npm run test:components -- --runInBand
+        run: npm run test:components -- --runInBand --json --outputFile=component-tests.json
 
       - name: Build backend
         id: backend_build
@@ -94,10 +94,12 @@ jobs:
           TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
           TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
           QA_API_PORT: '3100'
-        run: npx playwright test --project=api
+          PLAYWRIGHT_JSON_OUTPUT_FILE: playwright-api-results.json
+        run: npx playwright test --project=api --reporter=list,json
 
       - name: Report suite outcomes and fail if any suite failed
         if: always()
+        id: outcome_summary
         env:
           FRONTEND_STATIC: ${{ steps.frontend_static.outcome }}
           FRONTEND_COMPONENTS: ${{ steps.frontend_components.outcome }}
@@ -106,6 +108,7 @@ jobs:
           PLAYWRIGHT_API: ${{ steps.playwright_api.outcome }}
         shell: bash
         run: |
+          node scripts/ci-test-summary.mjs
           {
             echo '### TrueDiet isolated regression outcomes'
             echo "- Frontend static: ${FRONTEND_STATIC}"
