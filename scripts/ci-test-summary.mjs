@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, appendFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const escapeCommand = (value) =>
   String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
@@ -80,5 +81,17 @@ notice(
     playwrightApi: process.env.PLAYWRIGHT_API,
   })
 );
+
+const qaStatusPath = process.env.RUNNER_TEMP
+  ? join(process.env.RUNNER_TEMP, 'truediet-qa-api-server-status.json')
+  : undefined;
+if (qaStatusPath && existsSync(qaStatusPath)) {
+  const qaStatus = JSON.parse(readFileSync(qaStatusPath, 'utf8'));
+  notice('QA API server state', `${qaStatus.status}${qaStatus.details ? `: ${qaStatus.details}` : ''}`);
+  summary.push(`- QA API server: ${qaStatus.status}.`);
+} else {
+  notice('QA API server state', 'no launcher status file was produced');
+  summary.push('- QA API server: launcher status file was not produced.');
+}
 
 if (summaryPath) appendFileSync(summaryPath, `${summary.join('\n')}\n`);
