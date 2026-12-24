@@ -1,0 +1,93 @@
+name: Playwright API Regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-regression:
+    name: Isolated PostgreSQL API regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: qa-only-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Check out frontend
+        uses: actions/checkout@v4
+
+      - name: Check out backend QA source
+        uses: actions/checkout@v4
+        with:
+          repository: myzonic/Truediet-APP-Backend
+          ref: main
+          path: server
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        run: npm ci --prefix server
+
+      - name: Run frontend static tests
+        run: npm test
+
+      - name: Run frontend component tests
+        run: npm run test:components -- --runInBand
+
+      - name: Build backend
+        run: npm run build --prefix server
+
+      - name: Run backend compiled tests
+        run: >-
+          node --test
+          server/dist/lib/validation.test.js
+          server/dist/lib/email.test.js
+          server/dist/lib/migrationStatus.test.js
+          server/dist/lib/security.test.js
+          server/dist/lib/redisStore.test.js
+          server/dist/lib/cal.test.js
+          server/dist/lib/subscriptionPackages.test.js
+          server/dist/lib/premiumAccess.test.js
+
+      - name: Run complete Playwright API project
+        env:
+          TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
+          TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
+          QA_API_PORT: '3100'
+        run: npx playwright test --project=api
+
+      - name: Clean up QA server processes
+        if: always()
+        shell: bash
+        run: |
+          if command -v fuser >/dev/null 2>&1; then
+            fuser -k 3100/tcp 2>/dev/null || true
+          fi

@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test';
 // QA-only database access to seed OAuth state rows. The isolated QA database
 // on port 5433 is disposable; this spec never touches production.
-// @ts-ignore - the pg package lives in the backend workspace without frontend types
-import pg from '../server/node_modules/pg/lib/index.js';
+import { pg, QA_DATABASE_URL } from './qaDatabase';
 
 const API = 'http://127.0.0.1:3100';
-const QA_DB = 'postgresql://postgres:postgres@127.0.0.1:5433/truediet_qa';
 
 async function insertState(state: string, expiresAt: Date) {
-  const pool = new pg.Pool({ connectionString: QA_DB });
+  const pool = new pg.Pool({ connectionString: QA_DATABASE_URL });
   try {
     await pool.query(
       'insert into verification (id, identifier, value, expires_at) values ($1, $2, $3, $4)',
@@ -20,7 +18,7 @@ async function insertState(state: string, expiresAt: Date) {
 }
 
 async function countState(state: string): Promise<number> {
-  const pool = new pg.Pool({ connectionString: QA_DB });
+  const pool = new pg.Pool({ connectionString: QA_DATABASE_URL });
   try {
     const res = await pool.query('select count(*)::int n from verification where identifier = $1', [
       `google_oauth:${state}`,

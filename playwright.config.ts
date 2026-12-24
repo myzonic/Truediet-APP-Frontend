@@ -41,7 +41,7 @@ export default defineConfig({
   projects: [
     {
       name: 'api',
-      testMatch: /(screen(2[6789]|3[012345678])|diagnostics|security|auth-session|auth-expiry|voice-size|recipes|oauth-state|tracking)\.api\.spec\.ts/,
+      testMatch: /(screen(2[6789]|3[012345678])|diagnostics|security|auth-session|auth-expiry|email-verification|voice-size|recipes|oauth-state|tracking)\.api\.spec\.ts/,
       use: { baseURL: 'http://127.0.0.1:3100' },
     },
     {

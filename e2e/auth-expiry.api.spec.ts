@@ -1,11 +1,9 @@
 import { expect, test } from '@playwright/test';
 // QA-only database access to expire a session row. The isolated QA database on
 // port 5433 is disposable; this spec never touches production.
-// @ts-ignore - the pg package lives in the backend workspace without frontend types
-import pg from '../server/node_modules/pg/lib/index.js';
+import { pg, QA_DATABASE_URL } from './qaDatabase';
 
 const API = 'http://127.0.0.1:3100';
-const QA_DB = 'postgresql://postgres:postgres@127.0.0.1:5433/truediet_qa';
 
 async function login(request: import('@playwright/test').APIRequestContext, ip: string) {
   const res = await request.post(`${API}/api/auth/login`, {
@@ -25,7 +23,7 @@ test.describe('Expired session verification', () => {
     expect((await request.get(`${API}/api/profile`, { headers: auth })).status()).toBe(200);
 
     // Expire every session of this QA user in the disposable QA database.
-    const pool = new pg.Pool({ connectionString: QA_DB });
+    const pool = new pg.Pool({ connectionString: QA_DATABASE_URL });
     try {
       const res = await pool.query(
         "update session set expires_at = now() - interval '1 hour' where user_id = 'qa-user-20'"
