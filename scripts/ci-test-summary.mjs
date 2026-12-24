@@ -30,9 +30,11 @@ const playwrightPath = 'playwright-api-results.json';
 if (existsSync(playwrightPath)) {
   const report = JSON.parse(readFileSync(playwrightPath, 'utf8'));
   const counts = { expected: 0, unexpected: 0, skipped: 0, flaky: 0 };
+  let totalSeen = 0;
   const visit = (suite) => {
     for (const spec of suite.specs || []) {
       for (const test of spec.tests || []) {
+        totalSeen += 1;
         if (Object.hasOwn(counts, test.status)) counts[test.status] += 1;
       }
     }
@@ -46,6 +48,7 @@ if (existsSync(playwrightPath)) {
   const total = passed + failed + skipped + flaky;
   const line = `Playwright API: ${passed} passed, ${failed} failed, ${skipped} skipped, ${flaky} flaky (${total} total).`;
   notice('Playwright API results', line);
+  notice('Playwright JSON structure', `Collected ${totalSeen} test entries; reporter stats: ${JSON.stringify(report.stats || {})}`);
   summary.push(`- ${line}`);
   if (failed || flaky) {
     error('Playwright API failures', line);
@@ -65,5 +68,16 @@ if (existsSync(playwrightPath)) {
 } else {
   summary.push('- Playwright API report was not produced.');
 }
+
+notice(
+  'CI step outcomes',
+  JSON.stringify({
+    frontendStatic: process.env.FRONTEND_STATIC,
+    frontendComponents: process.env.FRONTEND_COMPONENTS,
+    backendBuild: process.env.BACKEND_BUILD,
+    backendTests: process.env.BACKEND_TESTS,
+    playwrightApi: process.env.PLAYWRIGHT_API,
+  })
+);
 
 if (summaryPath) appendFileSync(summaryPath, `${summary.join('\n')}\n`);
