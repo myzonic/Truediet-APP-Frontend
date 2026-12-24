@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
+import { resolve } from 'node:path';
 
 // The frontend and backend can be checked out independently. Point this at the
 // isolated backend checkout for local QA instead of requiring a nested
 // ./server directory inside the frontend worktree.
-const qaServerDir = process.env.TRUEDIET_QA_SERVER_DIR || './server';
+const frontendDir = __dirname;
+const qaServerDir = resolve(frontendDir, process.env.TRUEDIET_QA_SERVER_DIR || 'server');
 
 /**
  * Screen 26 QA:
@@ -25,8 +27,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'node --import tsx scripts/qa-serve-api.mjs',
-      cwd: qaServerDir,
+      command: 'node scripts/run-playwright-qa-server.mjs',
+      cwd: frontendDir,
       url: 'http://127.0.0.1:3100/health',
       reuseExistingServer: false,
       timeout: 240_000,

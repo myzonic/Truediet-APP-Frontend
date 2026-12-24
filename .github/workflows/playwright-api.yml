@@ -86,6 +86,15 @@ jobs:
           server/dist/lib/subscriptionPackages.test.js
           server/dist/lib/premiumAccess.test.js
 
+      - name: Verify complete Playwright API test discovery
+        id: playwright_discovery
+        if: always()
+        continue-on-error: true
+        env:
+          TRUEDIET_QA_SERVER_DIR: ${{ github.workspace }}/server
+          TRUEDIET_QA_DATABASE_URL: postgresql://postgres:qa-only-password@127.0.0.1:5432/truediet_qa
+        run: npx playwright test --project=api --list
+
       - name: Run complete Playwright API project
         id: playwright_api
         if: always()
@@ -105,6 +114,7 @@ jobs:
           FRONTEND_COMPONENTS: ${{ steps.frontend_components.outcome }}
           BACKEND_BUILD: ${{ steps.backend_build.outcome }}
           BACKEND_TESTS: ${{ steps.backend_tests.outcome }}
+          PLAYWRIGHT_DISCOVERY: ${{ steps.playwright_discovery.outcome }}
           PLAYWRIGHT_API: ${{ steps.playwright_api.outcome }}
         shell: bash
         run: |
@@ -115,10 +125,12 @@ jobs:
             echo "- Frontend components: ${FRONTEND_COMPONENTS}"
             echo "- Backend build: ${BACKEND_BUILD}"
             echo "- Backend compiled tests: ${BACKEND_TESTS}"
+            echo "- Playwright API discovery: ${PLAYWRIGHT_DISCOVERY}"
             echo "- Playwright API: ${PLAYWRIGHT_API}"
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$FRONTEND_STATIC" != success || "$FRONTEND_COMPONENTS" != success || \
                 "$BACKEND_BUILD" != success || "$BACKEND_TESTS" != success || \
+                "$PLAYWRIGHT_DISCOVERY" != success || \
                 "$PLAYWRIGHT_API" != success ]]; then
             exit 1
           fi

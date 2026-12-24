@@ -76,6 +76,7 @@ notice(
     frontendComponents: process.env.FRONTEND_COMPONENTS,
     backendBuild: process.env.BACKEND_BUILD,
     backendTests: process.env.BACKEND_TESTS,
+    playwrightDiscovery: process.env.PLAYWRIGHT_DISCOVERY,
     playwrightApi: process.env.PLAYWRIGHT_API,
   })
 );
