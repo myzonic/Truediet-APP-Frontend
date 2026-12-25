@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import WelcomeScreenSvg from '../../assets/welcome-screen-1.svg';
 
@@ -37,6 +37,7 @@ export default function WelcomeScreen({ navigation }: { navigation: any }) {
     <SafeAreaView style={s.safe} edges={['top', 'right', 'bottom', 'left']}>
       <View
         style={s.stage}
+        testID="welcome-layout-stage"
         onLayout={(event) => {
           const { width, height } = event.nativeEvent.layout;
           setStage((prev) =>
@@ -53,6 +54,34 @@ export default function WelcomeScreen({ navigation }: { navigation: any }) {
               height={renderedHeight}
               preserveAspectRatio="xMidYMid meet"
               style={s.svg}
+            />
+
+            <View
+              pointerEvents="none"
+              style={[
+                s.logoBackdrop,
+                {
+                  left: px(156.955),
+                  top: px(167.688),
+                  width: px(98.09),
+                  height: px(66),
+                },
+              ]}
+            />
+            <Image
+              source={require('../../assets/welcome-screen-logo.png')}
+              testID="welcome-brand-logo"
+              resizeMode="contain"
+              accessible={false}
+              style={[
+                s.logo,
+                {
+                  left: px(157.955),
+                  top: px(168.688),
+                  width: px(96.09),
+                  height: px(64),
+                },
+              ]}
             />
 
             <Pressable
@@ -104,6 +133,8 @@ const s = StyleSheet.create({
   stage: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   design: { position: 'relative', overflow: 'hidden', backgroundColor: '#fff' },
   svg: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  logoBackdrop: { position: 'absolute', backgroundColor: '#fff' },
+  logo: { position: 'absolute' },
   action: { position: 'absolute', backgroundColor: 'transparent' },
   pressed: { opacity: 0.82 },
 });
