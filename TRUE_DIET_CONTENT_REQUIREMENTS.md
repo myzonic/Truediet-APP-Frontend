@@ -141,30 +141,49 @@ These requests were derived from the committed frontend/backend source audit at 
 ### CONTENT-014 — Data retention and deletion matrix
 
 - **Screens/routes:** `Privacy`, `Settings`, voice logging, tracking, appointments, notifications.
-- **Current state:** Source references export/deletion but does not establish a complete retention matrix or verified processor practices.
-- **Needed:** Approved policy by data category.
+- **Current state (verified technical facts):** The source-backed matrix is documented in [`TRUE_DIET_RETENTION_MATRIX.md`](./TRUE_DIET_RETENTION_MATRIX.md). PostgreSQL stores account, profile, tracking, appointment and push-token records; Better Auth stores session/account/verification records; the client also caches tracking, appointment and push-token data in AsyncStorage. Account export omits weight history and push tokens. Account deletion cascades most user rows but does not explicitly clear client caches or verification rows. No retention schedule, purge job, backup/restore policy or deletion audit was found.
+- **Unknown (must not be guessed):** Actual retention periods, backup lifetime/restore behavior, database/email/Cal.com/Expo/Google regions, subprocessors, cross-border transfers, legal holds and operational deletion SLAs.
+- **Proposed/approval gate:** Adopt and publish a category-by-category policy only after privacy/legal owner and backend operator approve the matrix and verify provider contracts.
+- **Needed:** Approved policy by data category plus an implementation decision for export gaps and local-cache cleanup.
 - **Provider:** Privacy/legal owner with backend operator.
 - **Please provide:** category, storage system, purpose, retention period, deletion trigger, backups/restore handling, processor, cross-border transfer, user access/export method and deletion exception for each of account/contact, nutrition/weight/food logs, voice/audio/transcript, Cal.com appointment data, push tokens and Google OAuth data.
+- **Evidence:** [`TRUE_DIET_RETENTION_MATRIX.md`](./TRUE_DIET_RETENTION_MATRIX.md) separates verified source facts from unknowns and lists the exact privacy/legal, backend-operator and product decisions still required.
 
 ### CONTENT-015 — Personalization wording approval
 
 - **Screens/routes:** `Home`, `NutritionProfile`, onboarding.
-- **Current state:** Copy says recommendations are personalized around selected goals/preferences, while fallback behavior can display generic defaults when no profile is available.
-- **Needed:** Approved distinction between generic education and individualized guidance.
+- **Current state (verified):** `src/screens/home/HomeScreen.tsx` displays “Your recommendations are personalized around the goals and preferences you selected.” The same screen falls back to `Understand nutrition better` when no profile/goal is available. `NutritionProfileScreen.tsx` says the profile guides highlighted education/tools, but the inspected source does not establish a clinical personalization algorithm. Generic fallback and static educational content therefore must not be described as individualized guidance.
+- **Proposed wording (not published):** “These are general educational suggestions. Complete your profile to help us show content that is more relevant to your goals and preferences.” This accurately describes the observed fallback/personalization boundary more safely than the current claim, subject to Maureen/product approval.
+- **Needed:** Product-owner/Maureen approval of the wording and confirmation of the exact fields/algorithm used for relevance.
 - **Provider:** Maureen/product owner.
 - **Please approve one wording direction:**
   - “Explore education based on the goals you selected.”
   - “These are general education suggestions; complete your profile for more relevant recommendations.”
   - Or provide approved wording that accurately describes the actual personalization algorithm and its limits.
+- **Question requiring your answer:** May this proposed wording replace the current Home copy after Maureen approves it, and should the same distinction appear on onboarding, NutritionProfile and any Premium recommendation surfaces?
 
 ### CONTENT-016 — Clinical claim review register
 
 - **Screens/routes:** all nutrition education, recipes, myths, balanced-meal and progress screens.
-- **Current state:** No claim is certified accurate solely from source presence.
-- **Needed:** A review decision for each statement implying prevention, treatment, disease benefit, detox, anti-inflammatory effect, metabolism change, weight loss or supplement efficacy.
+- **Current state (verified):** [`TRUE_DIET_CLINICAL_CLAIM_REVIEW.md`](./TRUE_DIET_CLINICAL_CLAIM_REVIEW.md) registers the user-facing claim sets found in the article, myth, recipe, tools, progress, profile and resource sources. No source claim has a clinician, reference or review date attached; none is approved by this audit.
+- **Proposed:** Use the register as the review queue. Keep claims clearly educational, add population/jurisdiction qualifiers, and do not publish proposed rewrites until Maureen/dietitian and legal/store reviewers approve them.
+- **Unknown:** Which external references Maureen wants to rely on, which claims should be removed, the licensed scope/jurisdiction for clinical-service wording, and the review cadence.
+- **Needed:** A claim-level keep/modify/remove decision, supporting reference, qualifier, reviewer and review date for every ID.
 - **Provider:** Maureen/dietitian, with legal review where applicable.
 - **Please provide:** exact claim, keep/modify/remove decision, supporting reference, review date, required qualifier and approved final wording.
+- **Evidence:** The register includes exact existing wording and source paths, including the high-risk groups requiring priority review: detox/weight/metabolism/supplement claims and clinical-service/credential claims.
+
+## Open owner questions for CONTENT-014/015/016
+
+1. What retention period and deletion exception should apply to each category in `TRUE_DIET_RETENTION_MATRIX.md`, including backups and legal holds?
+2. Should account export include `weight_entries` and `push_tokens`, and should sign-out/account deletion clear all local tracking, appointment and push-token caches?
+3. Which database, email, Cal.com, Expo Push and Google processor regions/subprocessors are approved for the privacy notice?
+4. May the proposed CONTENT-015 wording be used on Home and NutritionProfile after Maureen’s approval, and what profile fields are allowed to influence relevance?
+5. For each claim ID in `TRUE_DIET_CLINICAL_CLAIM_REVIEW.md`, who is the reviewer, what reference is authoritative, and should the claim be kept, modified or removed?
+6. What clinical-service credentials, jurisdictions, disease-language limits and disclaimer wording should be used for Maureen/telehealth screens?
+
+The UI/content audit can continue for source-backed layout and interaction defects while these requests are answered. A production content release cannot be declared complete until the blocker items are answered, reviewed claims are approved and affected routes are rechecked. The Nutrition Facts Scanner QA app remains separate and is not evidence for the production TrueDiet app.
 
 ## Completion state
 
-The UI/content audit can continue for source-backed layout and interaction defects while these requests are answered. A production content release cannot be declared complete until the BLOCKER items are answered and the affected routes are rechecked. The Nutrition Facts Scanner QA app remains separate and is not evidence for the production TrueDiet app.
+CONTENT-014, CONTENT-015 and CONTENT-016 are documented at source level, but remain open approval gates. No production content, privacy policy, clinical wording or APK was changed in this phase.
