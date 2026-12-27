@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { Apple, BookOpen, Brain, ChevronRight, FlaskConical, Scale, Search, Tag } from 'lucide-react-native';
 import { colors } from '../../theme/colors';
@@ -17,18 +17,27 @@ const ICONS: Record<string, any> = {
 
 export default function LearnScreen({ navigation }: any) {
   const [topics, setTopics] = useState<{ title: string; subtitle: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
+  const load = () => {
+    setLoading(true);
+    setError('');
     let active = true;
     loadTopics()
       .then((loaded) => {
         if (active) setTopics(loaded.map((t) => ({ title: t.title, subtitle: t.subtitle })));
       })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+      .catch(() => {
+        if (active) setError('We could not load the learning topics. Check your connection and try again.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  };
+
+  useEffect(() => load(), []);
 
   return (
     <SafeAreaView style={s.safe}>
@@ -43,7 +52,10 @@ export default function LearnScreen({ navigation }: any) {
           <Text style={s.input}>Search nutrition topics</Text>
         </Pressable>
         <Text style={s.section}>Explore Topics</Text>
-        {topics.map((topic) => {
+        {loading ? <View style={s.state}><ActivityIndicator color={colors.deepTeal} /><Text style={s.stateText}>Loading topics…</Text></View> : null}
+        {!loading && error ? <View style={s.state}><Text style={s.stateText}>{error}</Text><Pressable style={s.retry} onPress={load}><Text style={s.retryText}>Try again</Text></Pressable></View> : null}
+        {!loading && !error && topics.length === 0 ? <View style={s.state}><Text style={s.stateText}>No learning topics are available yet.</Text></View> : null}
+        {!loading && !error && topics.map((topic) => {
           const Icon = ICONS[topic.title] || BookOpen;
           return (
             <Pressable
@@ -89,4 +101,8 @@ const s = StyleSheet.create({
   banner: { backgroundColor: colors.softGreen, padding: 22, borderRadius: 22, marginTop: 10 },
   bannerTitle: { fontFamily: 'Roboto', fontSize: 20, lineHeight: 27, fontWeight: '700', color: colors.text, marginTop: 9 },
   action: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal, marginTop: 15 },
+  state: { alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 18, backgroundColor: colors.surface, padding: 20, marginBottom: 10 },
+  stateText: { fontFamily: 'Roboto', fontSize: 13, lineHeight: 20, color: colors.textSecondary, textAlign: 'center' },
+  retry: { minHeight: 44, paddingHorizontal: 18, borderRadius: 14, backgroundColor: colors.deepTeal, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  retryText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: '#fff' },
 });
