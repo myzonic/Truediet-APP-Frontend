@@ -90,7 +90,12 @@ async function quarantineLegacyQueue(): Promise<void> {
     const legacy = await AsyncStorage.getItem(legacyKey);
     if (legacy !== null) {
       const existing = await AsyncStorage.getItem(quarantineKey);
-      if (existing === null) await AsyncStorage.setItem(quarantineKey, legacy);
+      if (existing === null) {
+        await AsyncStorage.setItem(quarantineKey, legacy);
+      } else {
+        // Keep every pre-upgrade queue, even if a previous quarantine exists.
+        await AsyncStorage.setItem(`${quarantineKey}.${Date.now()}`, legacy);
+      }
       await AsyncStorage.removeItem(legacyKey);
     }
   } catch {
