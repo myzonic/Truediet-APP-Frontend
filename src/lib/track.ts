@@ -283,6 +283,10 @@ export function flushPendingTracking(): Promise<void> {
       return;
     }
     for (const op of ops) {
+      // Stop immediately if the active account changed during a background flush.
+      // This prevents a queued item from being replayed under another member.
+      const activeUserId = await getCurrentUserId();
+      if (!activeUserId || activeUserId !== op.userId) return;
       try {
         if (op.kind === 'meal') {
           await apiFetch<{ meal: MealLog }>('/api/meals', {
