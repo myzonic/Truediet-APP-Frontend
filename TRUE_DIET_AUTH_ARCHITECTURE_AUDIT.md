@@ -1,15 +1,15 @@
 # TrueDiet Authentication Architecture Audit
 
-Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; current backend source inspected at desktop `server/` commit `00c9bf2fc31e5274ccb2bc0ff59804f418720205`. This is a read-only architecture comparison. No production requests, account creation, migration or authentication change was performed.
+Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; GitHub backend `origin/main` commit `6692ef06401125c698458fc8bb5f7b2e80a25d5c`. The desktop backend checkout at `00c9bf2` is stale and was not used as the source of truth. This is a read-only architecture comparison. No production requests, account creation, migration or authentication change was performed.
 
 ## Executive result
 
-The current source pair is **Better Auth**, not the owner’s requested Direct PostgreSQL Authentication architecture:
+The current frontend review branch is **Better Auth**, while the fetched GitHub backend `origin/main` is **custom Direct PostgreSQL Authentication**. They are not a compatible release pair:
 
 - Frontend `src/lib/auth-client.ts` imports `better-auth/react`, `@better-auth/expo/client` and SecureStore. It calls `signUp.email`, `signIn.email`, `getSession`, `signOut` and `signIn.social`.
-- Backend `server/src/lib/auth.ts` calls `betterAuth(...)` with the Drizzle PostgreSQL adapter and the Better Auth Expo plugin. `server/src/index.ts` mounts `auth.handler` on `/api/auth/**`.
-- The database is PostgreSQL, but using PostgreSQL through Better Auth is not the same as the owner’s custom direct-auth API contract.
-- A historical custom implementation exists in backend commit `3597630` and frontend commit `43da059`, but it is not the current source pair and is not safe to restore without an approved migration/security plan.
+- Backend `6692ef0` mounts custom routes from `server/src/routes/auth.ts` under `/api/auth`, and protected routes use `src/lib/session.ts` and signed bearer JWTs.
+- The desktop backend at `00c9bf2` still contains Better Auth, which explains the earlier local mismatch; it is not the GitHub backend source of truth.
+- The GitHub custom backend is closer to the owner’s requirement, but it still has security blockers and must not be treated as production-ready without approval and hardening.
 
 ## Current Better Auth contract
 
@@ -23,7 +23,7 @@ The current source pair is **Better Auth**, not the owner’s requested Direct P
 | Verification | Better Auth email verification APIs | Better Auth verification handler; `EMAIL_VERIFICATION_ENABLED` controls sending, and `requireEmailVerification` is unset | Verification is not mandatory in current source. |
 | Google OAuth | `authClient.signIn.social({ provider: 'google', ... })` | Better Auth Google provider only when `GOOGLE_CLIENT_ID/SECRET` exist | Configuration and callback flow are not verified. |
 
-## Historical custom PostgreSQL implementation
+## Historical and current custom PostgreSQL implementation
 
 Backend commit `3597630` added `src/routes/auth.ts`, `src/lib/password.ts` and `src/lib/session.ts`; frontend commit `43da059` added `src/lib/auth-service.ts` and changed the client to `/api/auth/register`, `/login`, `/logout`, `/refresh`, `/me` and `/session`.
 
@@ -38,13 +38,15 @@ Historical endpoints:
 - `GET /api/auth/session`
 - verification/reset routes in the same custom route module
 
-The historical implementation is not approved for restoration because the inspected code has concrete security gaps:
+The fetched GitHub custom implementation has concrete security gaps that remain open:
 
-1. `createJWT` produced an unsigned base64url payload, and `verifyJWT` parsed it without a cryptographic signature.
-2. `requireAuthUser` checked only the JWT user ID and did not bind the JWT to a specific database session row.
-3. `refresh` validated the unsigned JWT but did not validate or renew the matching database session.
-4. Logout deleted a database session by a submitted token, while protected requests authenticated from the separate unsigned JWT.
-5. Session and JWT lifetimes were not validated together.
+1. `src/lib/password.ts` now signs HS256 JWTs, but `getJwtSecret()` still falls back to the hardcoded string `truediet-production-jwt-signing-secret-v1` when no configured secret exists.
+2. `verifyJWT()` still accepts a legacy single-segment unsigned token fallback for rolling upgrades.
+3. `src/lib/session.ts` checks that the user has any live session, but does not bind the JWT `jti` to the exact database session row that issued it.
+4. Refresh issues a new JWT after validating the token but does not renew or bind the matching database session.
+5. Logout/revocation behavior and JWT/session expiry are not yet proven by isolated end-to-end tests against a QA database.
+
+The earlier historical commit `3597630` had the more severe unsigned-token implementation; GitHub `6692ef0` partially hardened it but retained the fallback/secret/session-binding blockers above.
 
 These facts explain the Better Auth discrepancy; they do not authorize an architecture switch. The owner’s Direct PostgreSQL Authentication requirement remains an approval gate.
 
