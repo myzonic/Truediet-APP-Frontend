@@ -96,10 +96,27 @@ export async function signInWithGoogle(): Promise<{
     throw new Error(String(qp.error));
   }
 
+  // New backend releases return a short-lived, single-use code so bearer
+  // credentials never travel in the deep-link URL.
+  if (qp.code) {
+    const exchanged = await apiFetch<{
+      user: User;
+      session: Session;
+      token: string;
+    }>('/api/auth/google/exchange', {
+      method: 'POST',
+      body: { code: String(qp.code) },
+    });
+    await persistTokens(exchanged);
+    const session = await refetchSession();
+    return { ...session, isNewUser: qp.isNewUser === '1' };
+  }
+
+  // Backward compatibility while older backend deployments are still active.
   const token = qp.token ? String(qp.token) : '';
   const sessionToken = qp.sessionToken ? String(qp.sessionToken) : '';
   if (!token) {
-    throw new Error('Google sign-in did not return a session token.');
+    throw new Error('Google sign-in did not return a session code.');
   }
 
   await persistTokens({ token, session: { token: sessionToken || token } });
