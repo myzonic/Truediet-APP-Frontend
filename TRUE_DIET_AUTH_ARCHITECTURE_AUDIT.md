@@ -23,6 +23,23 @@ The current frontend review branch is **Better Auth**, while the fetched GitHub 
 | Verification | Better Auth email verification APIs | Better Auth verification handler; `EMAIL_VERIFICATION_ENABLED` controls sending, and `requireEmailVerification` is unset | Verification is not mandatory in current source. |
 | Google OAuth | `authClient.signIn.social({ provider: 'google', ... })` | Better Auth Google provider only when `GOOGLE_CLIENT_ID/SECRET` exist | Configuration and callback flow are not verified. |
 
+## Exact compatibility matrix: current frontend versus GitHub backend
+
+| Flow | Frontend request currently generated | GitHub custom backend route/contract | Compatibility |
+|---|---|---|---|
+| Register | Better Auth `POST /api/auth/sign-up/email`, payload `{ name, email, password }`, Better Auth response envelope and cookie handling | `POST /api/auth/register`, same core fields, response `{ user, session, token, verificationEmailSent }` and `truediet_session` cookie | **Incompatible endpoint and response/session contract** |
+| Login | Better Auth `POST /api/auth/sign-in/email`, Better Auth envelope/cookie | `POST /api/auth/login`, response `{ user, session, token }` | **Incompatible endpoint and response/session contract** |
+| Current session | Better Auth client calls `GET /api/auth/get-session` and reads Better Auth session shape from SecureStore/cookie plugin | `GET /api/auth/session`, accepts `Authorization: Bearer <JWT|session-token>` or `truediet_session` cookie | **Incompatible path and token storage contract** |
+| Current user | No direct custom `/me` call in current frontend auth client | `GET /api/auth/me`, returns `{ user }` and blocks unverified users with 403 | **Not wired** |
+| Logout | Better Auth `POST /api/auth/sign-out` and Better Auth cookie/token cleanup | `POST /api/auth/logout`, body token optional; clears `truediet_session` and deletes a session row by supplied token | **Incompatible endpoint; exact-session revocation not guaranteed** |
+| Refresh | No verified custom refresh call in current frontend | `POST /api/auth/refresh`, body `{ token }`, issues a new JWT but does not rotate/bind the database session | **Not wired and security-incomplete** |
+| Password reset request | Better Auth `POST /api/auth/request-password-reset`, `redirectTo` option | `POST /api/auth/forgot-password`, email-based custom token flow | **Incompatible endpoint/payload** |
+| Verification email | Better Auth `POST /api/auth/send-verification-email`, `callbackURL` | `POST /api/auth/verify-email` with email, plus `/verify-email/confirm` | **Incompatible endpoint/payload** |
+| Google OAuth | Better Auth `POST /api/auth/sign-in/social` plus Expo authorization proxy/deep link | `GET /api/auth/google/start` then `/google/callback`, state stored in `verification` | **Different flow and callback contract** |
+| Protected API calls | `apiFetch` tries `authClient.getCookie()` and sends a `Cookie` header only | Backend accepts `truediet_session` cookie or `Authorization: Bearer`; current cookie name/format is not proven to match Better Auth | **Not proven; likely incompatible** |
+
+The frontend cannot be made compatible by changing only a URL: the request paths, response envelope, cookie name, SecureStore behavior, verification semantics and Google callback flow all differ.
+
 ## Historical and current custom PostgreSQL implementation
 
 Backend commit `3597630` added `src/routes/auth.ts`, `src/lib/password.ts` and `src/lib/session.ts`; frontend commit `43da059` added `src/lib/auth-service.ts` and changed the client to `/api/auth/register`, `/login`, `/logout`, `/refresh`, `/me` and `/session`.
@@ -58,6 +75,22 @@ The owner must choose one documented contract:
 2. Explicitly approve Better Auth as the final architecture, which would contradict the current Direct PostgreSQL requirement.
 
 No migration, endpoint alias, database change, password rewrite, production smoke test or code switch was performed.
+
+## Proposed security-remediation plan (approval required before behavior changes)
+
+This plan preserves custom Direct PostgreSQL Authentication; it does not introduce Better Auth.
+
+1. **Secret fail-closed:** remove the hardcoded JWT fallback. Require a configured `JWT_SECRET` (or an explicitly approved equivalent) of an owner-approved minimum strength at process startup and refuse to issue or accept JWTs when absent. Never log the value.
+2. **Signed-token-only:** remove the single-segment unsigned-token fallback. Require exactly three JWT segments, verify the header algorithm is `HS256`, verify the signature with a constant-time comparison, validate `userId`, `jti`, `iat` and `exp`, and reject all legacy unsigned tokens.
+3. **Exact session binding:** add a `jti` (or equivalent opaque session identifier) to the PostgreSQL `session` record. `issueUserSession` writes the same identifier into the database and JWT. Protected requests must select the exact session by `jti + userId`, require `expiresAt > now`, and reject revoked rows. Opaque session-token requests remain bound to their exact token row.
+4. **Refresh rotation:** refresh must authenticate the current exact session, rotate the session identifier/token in one transaction, revoke the old row/token, issue a new JWT with the new `jti` and aligned expiry, and return the same canonical session shape. No refresh from a merely valid user ID.
+5. **Logout correctness:** logout must derive the current session from the authenticated cookie/bearer token and revoke that exact row. It must not accept an arbitrary body token as authority. Logout-all remains explicit and user-scoped.
+6. **Migration safety:** existing sessions cannot be safely bound to a new `jti` without a migration policy. The proposed rollout is: add nullable `jti`, issue it only for new sessions, invalidate/force re-authentication for legacy sessions at a controlled release boundary, then make `jti` non-null and enforce it. Existing password hashes remain untouched.
+7. **Regression coverage:** add isolated tests for signed/unsigned/tampered tokens, missing secret, exact-session binding, revoked/expired sessions, refresh rotation, logout of one of multiple sessions, logout-all, password reset and Google callback state.
+
+### Approval gate
+
+No item above has been implemented. Owner approval is required for the session migration/forced re-login behavior and for the canonical frontend contract. After approval, implementation should occur in the GitHub backend review branch with a coordinated frontend branch update and isolated QA database tests. Production deployment remains a separate approval.
 
 ## Required QA evidence before release
 

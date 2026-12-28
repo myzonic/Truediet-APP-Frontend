@@ -1,6 +1,6 @@
 # TrueDiet Data Retention and Deletion Matrix
 
-Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; backend source present in the desktop checkout at `server/` commit `00c9bf2fc31e5274ccb2bc0ff59804f418720205`. This is a technical inventory, not a privacy policy. “Unknown” means the source does not establish the fact.
+Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; GitHub backend `origin/main` commit `6692ef06401125c698458fc8bb5f7b2e80a25d5c`. The desktop backend at `00c9bf2` is stale and is not the source of truth. This is a technical inventory, not a privacy policy. “Unknown” means the source does not establish the fact.
 
 ## Owner retention directive (current requirement)
 
