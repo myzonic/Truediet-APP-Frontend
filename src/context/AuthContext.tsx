@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState, AppStateStatus } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getSession, signOut, signOutAllDevices as authSignOutAllDevices, updateName } from '../lib/auth-service';
-import { clearPendingTracking, flushPendingTracking } from '../lib/track';
+import { flushPendingTracking } from '../lib/track';
 import { clearUserScopedStorage } from '../lib/userDataCleanup';
 import { useOnboarding } from './OnboardingContext';
 import { setUnauthorizedHandler } from '../lib/api-client';
@@ -142,9 +142,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         // navigation not ready yet - next launch will pick the right route
       }
-      // The session that parked these entries is gone now; never replay them
-      // against somebody else's account.
-      void clearPendingTracking();
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -166,11 +163,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       everSignedIn.current = false;
       setUser(null);
       setSession(null);
-      try {
-        await clearPendingTracking();
-      } catch {
-        // clearing a local queue must never block sign-out
-      }
       await SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined);
       // Every member-specific cache goes too; device ids stay.
       await clearUserScopedStorage().catch(() => undefined);
@@ -195,11 +187,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     everSignedIn.current = false;
     setUser(null);
     setSession(null);
-    try {
-      await clearPendingTracking();
-    } catch {
-      // clearing a local queue must never mask the sign-out
-    }
     await Promise.all([
       SecureStore.deleteItemAsync(CACHED_USER_KEY).catch(() => undefined),
       clearUserScopedStorage().catch(() => undefined),

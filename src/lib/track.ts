@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { apiFetch } from './api-client';
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
@@ -66,16 +67,49 @@ function isOfflineError(error: unknown): boolean {
 }
 
 /** Helper: read array from AsyncStorage */
-function readLocal<T>(key: string): Promise<T[]> {
-  return AsyncStorage.getItem(key).then(function (raw) {
+async function getCurrentUserId(): Promise<string | null> {
+  try {
+    const raw = await SecureStore.getItemAsync('truediet.auth.user');
+    const user = raw ? JSON.parse(raw) : null;
+    return typeof user?.id === 'string' && user.id ? user.id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function scopedStorageKey(key: string): Promise<string> {
+  const userId = await getCurrentUserId();
+  return userId ? `${key}.user.${userId}` : `${key}.unassigned`;
+}
+
+/** Legacy device-wide values are intentionally not adopted by a new account. */
+async function quarantineLegacyQueue(): Promise<void> {
+  const legacyKey = 'truediet.pending_tracking.v1';
+  const quarantineKey = 'truediet.pending_tracking.legacy_unassigned.v1';
+  try {
+    const legacy = await AsyncStorage.getItem(legacyKey);
+    if (legacy !== null) {
+      const existing = await AsyncStorage.getItem(quarantineKey);
+      if (existing === null) await AsyncStorage.setItem(quarantineKey, legacy);
+      await AsyncStorage.removeItem(legacyKey);
+    }
+  } catch {
+    // Preserve the original key if quarantine cannot be completed.
+  }
+}
+
+async function readLocal<T>(key: string): Promise<T[]> {
+  const scopedKey = await scopedStorageKey(key);
+  return AsyncStorage.getItem(scopedKey).then(function (raw) {
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   });
 }
 
 /** Helper: read single value from AsyncStorage (returns first element or undefined) */
-function readLocalSingle<T>(key: string): Promise<T | undefined> {
-  return AsyncStorage.getItem(key).then(function (raw) {
+async function readLocalSingle<T>(key: string): Promise<T | undefined> {
+  const scopedKey = await scopedStorageKey(key);
+  return AsyncStorage.getItem(scopedKey).then(function (raw) {
     if (!raw) return undefined;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed[0] : parsed;
@@ -83,8 +117,9 @@ function readLocalSingle<T>(key: string): Promise<T | undefined> {
 }
 
 /** Helper: write array to AsyncStorage */
-function writeLocal<T>(key: string, items: T[]): Promise<void> {
-  return AsyncStorage.setItem(key, JSON.stringify(items));
+async function writeLocal<T>(key: string, items: T[]): Promise<void> {
+  const scopedKey = await scopedStorageKey(key);
+  await AsyncStorage.setItem(scopedKey, JSON.stringify(items));
 }
 
 /** Helper: create a date key YYYY-MM-DD from a Date */
@@ -139,7 +174,13 @@ type PendingWaterOp = {
   loggedAt: string;
 };
 
-type PendingTrackingOp = PendingMealOp | PendingWaterOp;
+type PendingTrackingPayload = PendingMealOp | PendingWaterOp;
+type PendingTrackingOp = PendingTrackingPayload & { userId: string };
+
+async function pendingKey(): Promise<string | null> {
+  const userId = await getCurrentUserId();
+  return userId ? `${PENDING_TRACKING_KEY}.user.${userId}` : null;
+}
 
 /** Serialize queue reads/writes so concurrent writes cannot clobber each other. */
 let pendingLock: Promise<unknown> = Promise.resolve();
@@ -154,18 +195,24 @@ function withPendingLock<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function readPendingTracking(): Promise<PendingTrackingOp[]> {
-  const raw = await AsyncStorage.getItem(PENDING_TRACKING_KEY);
+  await quarantineLegacyQueue();
+  const userId = await getCurrentUserId();
+  const key = await pendingKey();
+  if (!userId || !key) return [];
+  const raw = await AsyncStorage.getItem(key);
   if (!raw) return [];
   const parsed = JSON.parse(raw);
   if (!Array.isArray(parsed)) return [];
   return parsed.filter(
     (op): op is PendingTrackingOp =>
-      Boolean(op) && (op.kind === 'meal' || op.kind === 'water')
+      Boolean(op) && op.userId === userId && (op.kind === 'meal' || op.kind === 'water')
   );
 }
 
 async function writePendingTracking(items: PendingTrackingOp[]): Promise<void> {
-  await AsyncStorage.setItem(PENDING_TRACKING_KEY, JSON.stringify(items));
+  const key = await pendingKey();
+  if (!key) return;
+  await AsyncStorage.setItem(key, JSON.stringify(items));
 }
 
 async function removePending(id: string): Promise<void> {
@@ -210,10 +257,12 @@ async function adjustLocalWater(deltaMl: number): Promise<void> {
 }
 
 /** Queue one offline action. Reads and writes are serialized. */
-export async function enqueuePendingTracking(op: PendingTrackingOp): Promise<void> {
+export async function enqueuePendingTracking(op: PendingTrackingPayload): Promise<void> {
+  const userId = await getCurrentUserId();
+  if (!userId) return; // Never create an ownerless operation.
   await withPendingLock(async () => {
     const items = await readPendingTracking();
-    items.push(op);
+    items.push({ ...op, userId });
     await writePendingTracking(items);
   });
 }
@@ -272,11 +321,12 @@ export function flushPendingTracking(): Promise<void> {
   return flushPromise;
 }
 
-/** Drop the offline queue (used when a session ends or credentials are revoked). */
+/**
+ * Kept as a compatibility no-op: signing out must not destroy offline work.
+ * Queues are isolated by user id and only replay after that same user signs in.
+ */
 export async function clearPendingTracking(): Promise<void> {
-  await withPendingLock(async () => {
-    await AsyncStorage.removeItem(PENDING_TRACKING_KEY).catch(() => undefined);
-  });
+  await quarantineLegacyQueue();
 }
 
 /**
@@ -324,7 +374,7 @@ export async function addMeal(input: {
     const now = new Date().toISOString();
     const meal: MealLog = {
       id: localId(),
-      userId: 'local',
+      userId: (await getCurrentUserId()) || 'unassigned',
       mealType: input.mealType,
       description: input.description,
       notes: input.notes ?? null,
