@@ -25,7 +25,7 @@ The backend test suite emitted expected non-fatal Redis fallback messages when `
 
 ## Authentication remediation run
 
-- Backend review worktree: `codex/auth-remediation`, final commit `c1a37368ec273d59a47e49311aef0fe8b2e250a9`, from `6692ef06401125c698458fc8bb5f7b2e80a25d5c`.
+- Backend review worktree: `codex/auth-remediation`, final commit `15fe580cef82369c7850c824c44af062cf13de88`, from `6692ef06401125c698458fc8bb5f7b2e80a25d5c`.
 - `npm run build`: PASS (TypeScript exit 0).
 - Auth/security regression file: 4 passed, 0 failed (signed JWT/jti, tampering, unsigned/malformed/expired rejection, password compatibility).
 - Full isolated backend suite: 94 passed, 0 failed; migration journal: 1 passed, 0 failed.

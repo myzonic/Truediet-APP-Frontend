@@ -88,7 +88,7 @@ The isolated backend review worktree now preserves Direct PostgreSQL Authenticat
 - Exactly three signed HS256 JWT segments are required; algorithm, signature, expiry, `iat`, `userId` and `jti` are validated. Unsigned legacy tokens are rejected.
 - `session.jti` migration `0020_auth_session_jti.sql` binds each JWT to its exact live user session. Existing rows are not deleted; legacy sessions require controlled re-login.
 - Refresh rotates `jti`, opaque token and expiry using an exact-row update, making replay of the prior token fail.
-- Password hashes are preserved; existing bcrypt/scrypt formats remain verifiable and successful legacy logins upgrade using the existing secure bcrypt path. No password or user-data migration was run.
+- Password hashes are preserved; existing bcrypt/scrypt formats remain verifiable and successful legacy logins upgrade to Argon2id. No password or user-data migration was run.
 
 ## Migration/user impact
 
