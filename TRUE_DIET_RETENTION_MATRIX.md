@@ -36,6 +36,10 @@ The owner’s current requirement is **no automatic deletion, expiry or schedule
 
 ## Decisions requiring approval
 
+## Authentication-session migration note
+
+The approved remediation adds `session.jti` and rotates session identifiers on refresh. This is security metadata, not user nutrition/account data. There is no scheduled cleanup or automatic deletion of user records. Existing legacy sessions are not deleted by the migration, but are intentionally unusable by the hardened verifier and require controlled re-login. Logout revokes only the active session; logout-all is explicitly user-scoped. User-requested account deletion and legal exceptions remain separate privacy/legal decisions.
+
 - Privacy/legal owner: retention period and deletion exceptions for every category, including backups and legal holds.
 - Backend operator: database backup schedule, restore testing, purge jobs, orphan verification cleanup and whether account deletion must also revoke Google tokens and sessions explicitly.
 - Product/privacy owner: whether offline local caches may remain after sign-out and how account deletion should clear them on the next app launch.

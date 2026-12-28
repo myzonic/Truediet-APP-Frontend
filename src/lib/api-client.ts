@@ -1,4 +1,4 @@
-import { authClient } from './auth-client';
+import { getAccessToken } from './auth-client';
 
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_AUTH_URL ||
@@ -15,18 +15,13 @@ type ApiOptions = {
 };
 
 export async function apiFetch<T = any>(path: string, options: ApiOptions = {}): Promise<T> {
-  let cookie = '';
-  try {
-    cookie = (await (authClient as any).getCookie?.()) || '';
-  } catch {
-    cookie = '';
-  }
+  const token = await getAccessToken();
 
   const response = await fetch(`${baseURL}${path}`, {
     method: options.method || 'GET',
     headers: {
       'Content-Type': 'application/json',
-      ...(cookie ? { Cookie: cookie } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

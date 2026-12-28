@@ -23,3 +23,13 @@ Run against isolated GitHub-source worktrees only. No production API, database, 
 
 The backend test suite emitted expected non-fatal Redis fallback messages when `REDIS_URL` was not configured. The tests still passed and did not connect to production.
 
+## Authentication remediation run
+
+- Backend review worktree: `codex/auth-remediation` from `6692ef06401125c698458fc8bb5f7b2e80a25d5c`.
+- `npm run build`: PASS (TypeScript exit 0).
+- Auth/security regression file: 4 passed, 0 failed (signed JWT/jti, tampering, unsigned/malformed/expired rejection, password compatibility).
+- Full isolated backend suite: 94 passed, 0 failed; migration journal: 1 passed, 0 failed.
+- Frontend `npx tsc --noEmit`: PASS after replacing Better Auth imports with custom API/SecureStore client.
+- Google callback now returns only a one-time exchange code; no access or session token is placed in a URL. End-to-end Google provider verification still requires an isolated configured Google fixture and was not run.
+- No production API, PostgreSQL database, account, deployment, APK or store was used.
+

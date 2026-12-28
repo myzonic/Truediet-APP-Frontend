@@ -67,6 +67,37 @@ The earlier historical commit `3597630` had the more severe unsigned-token imple
 
 These facts explain the Better Auth discrepancy; they do not authorize an architecture switch. The owner’s Direct PostgreSQL Authentication requirement remains an approval gate.
 
+## Implementation status (owner-approved remediation)
+
+The isolated backend review worktree now preserves Direct PostgreSQL Authentication. The frontend review worktree no longer imports Better Auth and uses the custom `/api/auth/*` contract with Expo SecureStore bearer-token persistence.
+
+### Canonical contract
+
+| Operation | Contract |
+|---|---|
+| Register/login | `POST /api/auth/register` or `/login` with `{name?,email,password}`; response contains `user`, `session`, `token`. |
+| Restore/current user | `GET /api/auth/session` or `/me` with `Authorization: Bearer <token>`. The exact session row is returned; no token is minted by a read. |
+| Refresh | `POST /api/auth/refresh` with the authenticated bearer/cookie only. The database session `jti` and opaque token rotate atomically. Body-only arbitrary tokens are not accepted. |
+| Logout | `POST /api/auth/logout`; revokes only the exact authenticated session. `logout-all` remains explicit and user-scoped. |
+| Verification/reset | Existing `/verify-email`, `/verify-email/confirm`, `/forgot-password`, `/reset-password` routes remain custom-auth routes. |
+| Google OAuth | State is single-use and allow-listed; callback redirects with a short-lived one-time `code`, never an access/session token. Native client exchanges it at `POST /api/auth/google/exchange`. |
+
+### Security controls implemented
+
+- JWT secret fallback removed; `JWT_SECRET`/`AUTH_SECRET` must be at least 32 characters or signing/verification fails closed.
+- Exactly three signed HS256 JWT segments are required; algorithm, signature, expiry, `iat`, `userId` and `jti` are validated. Unsigned legacy tokens are rejected.
+- `session.jti` migration `0020_auth_session_jti.sql` binds each JWT to its exact live user session. Existing rows are not deleted; legacy sessions require controlled re-login.
+- Refresh rotates `jti`, opaque token and expiry using an exact-row update, making replay of the prior token fail.
+- Password hashes are preserved; existing bcrypt/scrypt formats remain verifiable and successful legacy logins upgrade using the existing secure bcrypt path. No password or user-data migration was run.
+
+## Migration/user impact
+
+The migration adds one nullable column and a unique index only. It does not delete profiles, meals, check-ins, weights or other user data. Tokens issued before the migration have no bound `jti` and will be rejected, so affected users must sign in again. Rollback requires restoring the prior application/schema pair; do not drop the column while hardened code is deployed.
+
+## Verification evidence
+
+Backend build passed and 94 isolated unit/security/content tests plus the migration-journal test passed. Frontend TypeScript passed after the custom client integration. No production API/database/authentication request was made. Physical simulator/device verification remains outstanding.
+
 ## Required decision before implementation
 
 The owner must choose one documented contract:
@@ -90,7 +121,7 @@ This plan preserves custom Direct PostgreSQL Authentication; it does not introdu
 
 ### Approval gate
 
-No item above has been implemented. Owner approval is required for the session migration/forced re-login behavior and for the canonical frontend contract. After approval, implementation should occur in the GitHub backend review branch with a coordinated frontend branch update and isolated QA database tests. Production deployment remains a separate approval.
+The historical plan below is retained as design history; it is superseded by the implementation status above. Production deployment remains a separate approval.
 
 ## Required QA evidence before release
 
