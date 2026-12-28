@@ -2,6 +2,17 @@
 
 Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; backend source present in the desktop checkout at `server/` commit `00c9bf2fc31e5274ccb2bc0ff59804f418720205`. This is a technical inventory, not a privacy policy. “Unknown” means the source does not establish the fact.
 
+## Owner retention directive (current requirement)
+
+The owner’s current requirement is **no automatic deletion, expiry or scheduled cleanup of user data**. The implementation audit found no scheduled purge, retention timer, background cleanup job or automatic deletion of food logs, weight history, profiles, messages, appointments or other user records. This directive is recorded as a product requirement, not as a permanent-retention legal guarantee.
+
+- Logout is a session action only. It must not delete server-side food logs, weight entries, profile data, saved content, messages, appointments or other user records.
+- Account deletion is a separate, explicit user-requested operation. The existing `DELETE /api/account` route removes the user row and cascaded owned rows when called; it is not an automatic inactivity cleanup. Its identity-verification, confirmation, audit and legal-exception process still requires approval and implementation review.
+- Explicit item deletion (for example, a user deleting one meal or weight entry) remains user initiated and is not an automatic retention process.
+- Session expiration and one-time password-reset/email-verification token expiration are security controls, not deletion of user data. They must not be described as user-data retention periods.
+- Applicable legal holds, tax/accounting records, clinical-record obligations, fraud/security logs or provider backup copies are not defined in source. They must be documented by the privacy/legal owner and backend operator before any deletion promise is published.
+- The repository contains explicit operator/QA scripts such as `server/scripts/cleanup-test-data.mjs` and content-deduplication migrations. These are not scheduled runtime cleanup and must never be pointed at production user data; their scope and safeguards should be reviewed separately.
+
 ## Verified technical facts
 
 | Data category | Verified storage and processing | Purpose | Retention period in source | Deletion trigger in source | Export/access | Backup/restore | Third parties and transfer |
@@ -21,6 +32,7 @@ Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; backend sou
 2. Account deletion does not explicitly clear the mobile AsyncStorage caches for tracking, appointment or push-token data, and the account route does not explicitly delete `verification` rows.
 3. No scheduled retention, backup, restore, legal hold or deletion-audit implementation was found in the inspected repositories.
 4. PostgreSQL, Cal.com, Expo Push, Google and email provider locations, subprocessors and contractual retention are not declared in source.
+5. No source code implements the owner’s no-automatic-cleanup rule as a named policy/configuration or emits a deletion audit record; the absence of cleanup jobs is verified by inspection, but operational backups and provider behavior remain outside this repository.
 
 ## Decisions requiring approval
 
@@ -29,3 +41,4 @@ Audit baseline: frontend `68b3c29a49879c69c891c3c1b64ad37d3766745a`; backend sou
 - Product/privacy owner: whether offline local caches may remain after sign-out and how account deletion should clear them on the next app launch.
 - Vendor/privacy owner: approved Cal.com, Expo, Google, email and database processor disclosures, regions and cross-border transfer language.
 - Product/backend owner: add `weight_entries` and `push_tokens` to export or explicitly document why they are excluded.
+- Owner/privacy/legal/backend operator: approve the explicit user-requested deletion workflow and list applicable legal exceptions without promising permanent retention.

@@ -2,6 +2,8 @@
 
 Audit baseline: frontend commit `68b3c29a49879c69c891c3c1b64ad37d3766745a` in the isolated audit worktree. The desktop checkout was not modified. The committed navigation source registers **59 screen instances** across **57 unique route names** (the `Resources` and `Profile` names are each registered once as a stack route and once as a tab route). This inventory is a source audit. It does not convert historical screenshots into current visual PASS results.
 
+The consolidated missing-content and approval list for these routes is [`TRUE_DIET_CONTENT_GAP_REGISTER.md`](./TRUE_DIET_CONTENT_GAP_REGISTER.md). The clinical wording register is [`TRUE_DIET_CLINICAL_CLAIM_REVIEW.md`](./TRUE_DIET_CLINICAL_CLAIM_REVIEW.md).
+
 ## Status rules
 
 - **PASS** means every required visual, interaction, state, scroll and responsive check was completed on this source revision.

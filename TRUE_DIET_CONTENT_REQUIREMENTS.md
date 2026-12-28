@@ -2,6 +2,8 @@
 
 These requests were derived from the committed frontend/backend source audit at `68b3c29` and backend source available in `server/`. No missing facts, nutrition values, clinical claims, credentials, testimonials or legal statements have been invented.
 
+The consolidated route/content gap list is maintained in [`TRUE_DIET_CONTENT_GAP_REGISTER.md`](./TRUE_DIET_CONTENT_GAP_REGISTER.md). It maps each missing or approval-blocked item to its route, existing wording, required information, approver and proposed draft.
+
 ## A. Critical release blockers
 
 ### CONTENT-001 — Final legal and privacy copy
@@ -148,6 +150,7 @@ These requests were derived from the committed frontend/backend source audit at 
 - **Provider:** Privacy/legal owner with backend operator.
 - **Please provide:** category, storage system, purpose, retention period, deletion trigger, backups/restore handling, processor, cross-border transfer, user access/export method and deletion exception for each of account/contact, nutrition/weight/food logs, voice/audio/transcript, Cal.com appointment data, push tokens and Google OAuth data.
 - **Evidence:** [`TRUE_DIET_RETENTION_MATRIX.md`](./TRUE_DIET_RETENTION_MATRIX.md) separates verified source facts from unknowns and lists the exact privacy/legal, backend-operator and product decisions still required.
+- **Owner requirement recorded:** No automatic deletion, expiry or scheduled cleanup of user data. Logout remains separate from explicit account deletion. This is not a permanent-retention legal guarantee; legal holds, provider backups and other exceptions require a privacy/legal decision.
 
 ### CONTENT-015 — Personalization wording approval
 

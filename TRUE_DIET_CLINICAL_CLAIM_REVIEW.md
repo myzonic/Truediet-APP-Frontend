@@ -109,3 +109,71 @@ The `whyItWorks` copy is a health/nutrition claim set. Current recipe records do
 4. Proposed wording in this document is not a publication change. It must not be copied into production until the owner approves it and supporting references are recorded.
 5. Required record fields before release: claim ID, canonical final text, source/reference URL or citation, reviewed-by, review date, qualifier, jurisdiction/population limits and approval status.
 
+## Required metadata for all 61 entries
+
+The following supplement supplies the exact source symbol/file, risk level, reference type still needed and reviewer/approval fields for every entry above. “None attached” is intentional: the source has no external claim-level citation. The reference descriptions are requests for an authoritative source selected by Maureen/dietitian, not invented citations.
+
+| ID | Exact source location | Risk | Reference needed | Reviewer / approval |
+|---|---|---|---|---|
+| LRN-001 | `src/lib/learnContent.ts` → `learnTopics[nutrition-basics].articles[nb-1].sections[0].body` | Medium | Dietitian-approved general healthy-eating guidance | Maureen/dietitian; pending; date not reviewed |
+| LRN-002 | `src/lib/learnContent.ts` → `nb-1.sections[1].body` | Medium | Approved dietary-pattern guidance with population limits | Maureen/dietitian; pending; date not reviewed |
+| LRN-003 | `src/lib/learnContent.ts` → `nb-1.sections[2].body` | Medium | Behaviour-change evidence for sustainability/backfire wording | Maureen/dietitian; pending; date not reviewed |
+| LRN-004 | `src/lib/learnContent.ts` → `nb-2.sections[0].body` | Medium | Approved flexible plate-model guidance | Maureen/dietitian; pending; date not reviewed |
+| LRN-005 | `src/lib/learnContent.ts` → `nb-2.sections[2].body` | Medium | Satiety/adherence evidence or soften to preference language | Maureen/dietitian; pending; date not reviewed |
+| LRN-006 | `src/lib/learnContent.ts` → `nb-3.sections[1].body` | Medium | General pattern guidance plus medical-exception qualifier | Maureen/dietitian; pending; date not reviewed |
+| LRN-007 | `src/lib/learnContent.ts` → `energy-balance.eb-1.sections[0].body` | High | Current weight/energy-balance guidance with individual-variation qualifier | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-008 | `src/lib/learnContent.ts` → `eb-1.sections[1].body` | Medium | Physiology reference selected by dietitian | Maureen/dietitian; pending; date not reviewed |
+| LRN-009 | `src/lib/learnContent.ts` → `eb-2.sections[0].body` | Medium | Label/tracker estimation guidance | Maureen/dietitian; pending; date not reviewed |
+| LRN-010 | `src/lib/learnContent.ts` → `eb-2.sections[1].body` | Medium | Approved general lifestyle guidance; define “adequate” | Maureen/dietitian; pending; date not reviewed |
+| LRN-011 | `src/lib/learnContent.ts` → `eb-3.sections[0].body` | Medium | Basic metabolism physiology reference | Maureen/dietitian; pending; date not reviewed |
+| LRN-012 | `src/lib/learnContent.ts` → `eb-3.sections[1].body` | High | Metabolism/weight guidance with no rapid-loss implication | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-013 | `src/lib/learnContent.ts` → `macronutrients.mn-1.sections[0].body` | Medium | Protein physiology and satiety reference | Maureen/dietitian; pending; date not reviewed |
+| LRN-014 | `src/lib/learnContent.ts` → `mn-1.sections[1].body` | Medium | Protein-distribution guidance with individual-needs qualifier | Maureen/dietitian; pending; date not reviewed |
+| LRN-015 | `src/lib/learnContent.ts` → `mn-1.sections[2].body` | High | Protein safety guidance including medical/renal exceptions | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-016 | `src/lib/learnContent.ts` → `mn-2.sections[0].body` | Medium | Macronutrient physiology reference | Maureen/dietitian; pending; date not reviewed |
+| LRN-017 | `src/lib/learnContent.ts` → `mn-2.sections[1].body` | Medium | Fiber/satiety/nutrient evidence | Maureen/dietitian; pending; date not reviewed |
+| LRN-018 | `src/lib/learnContent.ts` → `mn-3.sections[0].body` | Medium | Fat-soluble vitamin/physiology reference | Maureen/dietitian; pending; date not reviewed |
+| LRN-019 | `src/lib/learnContent.ts` → `mn-3.sections[1].body` | Medium | Approved fat-type guidance with population limits | Maureen/dietitian; pending; date not reviewed |
+| LRN-020 | `src/lib/learnContent.ts` → `food-labels.fl-1.sections[0].body` | Medium | Applicable jurisdiction label regulation | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-021 | `src/lib/learnContent.ts` → `fl-1.sections[1].body` | Medium | Food-choice/medical-exception guidance | Maureen/dietitian; pending; date not reviewed |
+| LRN-022 | `src/lib/learnContent.ts` → `fl-3.sections[1].body` | Medium | Applicable jurisdiction ingredient-list regulation | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-023 | `src/lib/learnContent.ts` → `myths.my-2.sections[0].body` | High | Detox/toxin claim review and consumer-safety evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-024 | `src/lib/learnContent.ts` → `my-3.sections[0].body` | High | Meal-timing/weight evidence with individual variation | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-025 | `src/lib/learnContent.ts` → `peptides-supplements.ps-1.sections[0].body` | High | Peptide physiology reference and product distinction | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-026 | `src/lib/learnContent.ts` → `ps-1.sections[1].body` | High | Product-specific evidence standard | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-027 | `src/lib/learnContent.ts` → `ps-2.sections[1].body` | High | Supplement-indication and deficiency guidance | Maureen/dietitian + legal; pending; date not reviewed |
+| LRN-028 | `src/lib/learnContent.ts` → `ps-3.sections[0].body` | High | Consumer-safety/quality-testing guidance | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-001 | `src/lib/mythContent.ts` → `myths[id=carbs]` (`claim`, `short`, body fields) | High | Current carbohydrate/weight evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-002 | `src/lib/mythContent.ts` → `myths[id=detox]` | High | Detox product safety and evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-003 | `src/lib/mythContent.ts` → `myths[id=late]` | High | Meal timing, sleep and weight evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-004 | `src/lib/mythContent.ts` → `myths[id=cut-foods]` | Medium | Dietary-pattern flexibility and medical exceptions | Maureen/dietitian; pending; date not reviewed |
+| MYT-005 | `src/lib/mythContent.ts` → `myths[id=fat]` | High | Fat physiology, calories and cardiovascular wording | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-006 | `src/lib/mythContent.ts` → `myths[id=sugar]` | High | Added-sugar/health-risk and weight evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-007 | `src/lib/mythContent.ts` → `myths[id=metabolism]` | High | Metabolism-booster efficacy and safety evidence | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-008 | `src/lib/mythContent.ts` → `myths[id=gluten]` | High | Celiac/non-celiac gluten sensitivity guidance | Maureen/dietitian + legal; pending; date not reviewed |
+| MYT-009 | `src/lib/mythContent.ts` → `myths[id=breakfast]` | Medium | Breakfast/weight/metabolism trial evidence | Maureen/dietitian; pending; date not reviewed |
+| MYT-010 | `src/lib/mythContent.ts` → `myths[id=protein]` | High | Protein/resistance-training evidence | Maureen/dietitian; pending; date not reviewed |
+| RCP-001 | `src/lib/recipeContent.ts` → recipe `Mediterranean Grain Bowl`.whyItWorks | Medium | Ingredient-based nutrient calculation and fiber/protein/fat guidance | Maureen/dietitian; pending; date not reviewed |
+| RCP-002 | `src/lib/recipeContent.ts` → recipe `Salmon & Colorful Veg Plate`.whyItWorks | High | Omega-3, antioxidant and energy wording plus fish allergen review | Maureen/dietitian; pending; date not reviewed |
+| RCP-003 | `src/lib/recipeContent.ts` → recipe `Overnight Oats with Fruit`.whyItWorks | Medium | Fiber/protein/live-culture evidence and dairy allergen review | Maureen/dietitian; pending; date not reviewed |
+| RCP-004 | `src/lib/recipeContent.ts` → recipe `Lentil & Vegetable Soup`.whyItWorks | Medium | Lentil nutrient and satiety wording | Maureen/dietitian; pending; date not reviewed |
+| RCP-005 | `src/lib/recipeContent.ts` → recipe `Greek Yogurt Berry Parfait`.whyItWorks | Medium | Nutrient and dairy/nut allergen review | Maureen/dietitian; pending; date not reviewed |
+| RCP-006 | `src/lib/recipeContent.ts` → recipe `Chicken & Veg Stir-Fry`.whyItWorks | Medium | “Balanced plate” definition and food-safety review | Maureen/dietitian; pending; date not reviewed |
+| RCP-007 | `src/lib/recipeContent.ts` → recipe `Chickpea & Cucumber Salad`.whyItWorks | Low | Ingredient-based calculation and storage guidance | Maureen/dietitian; pending; date not reviewed |
+| RCP-008 | `src/lib/recipeContent.ts` → recipe `Sheet-Pan Tofu & Vegetables`.whyItWorks | Medium | Tofu protein and soy allergen review | Maureen/dietitian; pending; date not reviewed |
+| TOL-001 | `src/screens/tools/LabelReadingScreen.tsx` → subtitle | Medium | Label-education reference for chosen jurisdiction | Maureen/dietitian + legal; pending; date not reviewed |
+| TOL-002 | `src/screens/tools/LabelReadingScreen.tsx` → `steps` entry `Fiber` | Medium | Fiber/digestive-health evidence | Maureen/dietitian; pending; date not reviewed |
+| TOL-003 | `src/screens/tools/BalancedMealScreen.tsx` → subtitle | Low | Approved flexible-meal educational wording | Maureen/dietitian; pending; date not reviewed |
+| TOL-004 | `src/screens/tools/BalancedMealScreen.tsx` → `messageText` | Low | Behavioural framing; no clinical promise | Maureen/dietitian; pending; date not reviewed |
+| PRG-001 | `src/screens/track/ProgressPatternsScreen.tsx` → title/subtitle | Medium | Non-clinical progress/reflection guidance | Maureen/dietitian; pending; date not reviewed |
+| PRG-002 | `src/screens/track/ProgressPatternsScreen.tsx` → insight text | Medium | Satiety/energy self-observation guidance | Maureen/dietitian; pending; date not reviewed |
+| PRF-001 | `src/screens/NutritionProfileScreen.tsx` → profile copy | Medium | Personalization algorithm description | Maureen/product owner; pending; date not reviewed |
+| PRF-002 | `src/screens/NutritionProfileScreen.tsx` → disclaimer notice | High | Approved educational/medical disclaimer | Maureen/dietitian + legal; pending; date not reviewed |
+| PRF-003 | `src/screens/home/HomeScreen.tsx` → focus card copy | High | Personalization boundary and fallback behavior | Maureen/product owner + legal; pending; date not reviewed |
+| SRV-001 | `src/screens/resources/ResourceScreens.tsx` → `ResourcesHubScreen` copy | Medium | Evidence metadata for every resource | Maureen/dietitian; pending; date not reviewed |
+| SRV-002 | `src/screens/core/CoreFeatureScreens.tsx` → `TelehealthScreen` service copy | High | Credential, license, service-scope and telehealth law review | Maureen + legal; pending; date not reviewed |
+| SRV-003 | `src/screens/profile/ProfileScreens.tsx` → `MaureenProfileScreen` credential copy | High | Credential/license verification | Maureen + legal; pending; date not reviewed |
+| SRV-004 | `src/screens/profile/ProfileScreens.tsx` → `MaureenProfileScreen` experience copy | High | Substantiation for experience and health-condition wording | Maureen + legal; pending; date not reviewed |
+| SRV-005 | `src/screens/resources/ResourceScreens.tsx` → `WebinarDetailScreen` callout | Medium | Class content and evidence review | Maureen/dietitian; pending; date not reviewed |
+| SRV-006 | `src/screens/resources/ResourceScreens.tsx` → `PodcastDetailScreen` takeaways | Medium | Evidence-literacy claim review | Maureen/dietitian; pending; date not reviewed |
+
