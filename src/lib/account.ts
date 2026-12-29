@@ -7,3 +7,10 @@ export async function exportAccountData(): Promise<any> {
 export async function deleteAccount(): Promise<void> {
   await apiFetch('/api/account', { method: 'DELETE' });
 }
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<any> {
+  return apiFetch('/api/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  });
+}

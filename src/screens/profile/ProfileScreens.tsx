@@ -8,7 +8,7 @@ import { loadProfile, saveProfile } from '../../lib/profile';
 import { loadSavedContent, unsaveContent } from '../../lib/content';
 import { loadPlans, loadSubscription, Plan } from '../../lib/subscription';
 import { loadPreferences, savePreferences } from '../../lib/preferences';
-import { deleteAccount, exportAccountData } from '../../lib/account';
+import { changePassword, deleteAccount, exportAccountData } from '../../lib/account';
 import { useAuth } from '../../context/AuthContext';
 import { useOnboarding } from '../../context/OnboardingContext';
 
@@ -259,6 +259,7 @@ export function SettingsScreen({ navigation }: any) {
       <Text style={s.section}>Account</Text>
       <View style={s.list}>
         {user?.email ? <Row title={user.name || 'Your account'} subtitle={user.email} /> : <Row title="Not signed in" subtitle="You can browse as a guest" />}
+        {user ? <Row title="Set New Password" subtitle="Update your True Diet sign-in password" onPress={() => navigation.navigate('ChangePassword')} /> : null}
         <Row title="Help & Support" subtitle="Contact True Diet" onPress={() => navigation.navigate('Support')} />
         <Row title="Legal" subtitle="Terms, Privacy Policy, and Disclaimers" onPress={() => navigation.navigate('Legal')} />
         <Pressable style={[s.item, s.signOut]} onPress={signOut}>
@@ -266,6 +267,54 @@ export function SettingsScreen({ navigation }: any) {
           <View style={[s.itemCopy, { marginLeft: 12 }]}><Text style={[s.itemTitle, { color: colors.red }]}>Sign Out</Text></View>
         </Pressable>
       </View>
+    </Page>
+  );
+}
+
+export function ChangePasswordScreen({ navigation }: any) {
+  const { user } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const save = async () => {
+    if (busy) return;
+    setError('');
+    setMessage('');
+    if (newPassword.length < 8) { setError('Your new password must be at least 8 characters.'); return; }
+    if (newPassword !== confirmPassword) { setError('New password and confirmation do not match.'); return; }
+    if (!currentPassword) { setError('Enter your current password.'); return; }
+    setBusy(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+      setMessage('Your password was changed successfully.');
+    } catch (e: any) {
+      const text = String(e?.message || 'Could not change your password.');
+      setError(text === 'no_password' ? 'This account does not have a password yet. Use the Forgot Password flow to set one.' : text);
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Page navigation={navigation}>
+      <Head eyebrow="ACCOUNT & LOGIN" title="Set a new password." copy="Use a unique password of at least 8 characters to protect your True Diet account." />
+      {!user ? <Text style={s.hint}>Sign in before changing your password.</Text> : null}
+      <Text style={s.label}>Current password</Text>
+      <TextInput value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry={!show} autoCapitalize="none" style={s.input} editable={!busy} />
+      <Text style={s.label}>New password</Text>
+      <TextInput value={newPassword} onChangeText={setNewPassword} secureTextEntry={!show} autoCapitalize="none" style={s.input} editable={!busy} />
+      <Text style={s.label}>Confirm new password</Text>
+      <TextInput value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!show} autoCapitalize="none" style={s.input} editable={!busy} />
+      <Pressable onPress={() => setShow((v) => !v)} hitSlop={8}><Text style={s.packageLink}>{show ? 'Hide passwords' : 'Show passwords'}</Text></Pressable>
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      {message ? <Text style={s.saved}>{message}</Text> : null}
+      <Pressable style={[s.cta, (busy || !user) && s.ctaDisabled]} disabled={busy || !user} onPress={save}>
+        <Text style={s.ctaText}>{busy ? 'Saving…' : 'Save New Password'}</Text>
+      </Pressable>
     </Page>
   );
 }

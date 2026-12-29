@@ -32,6 +32,7 @@ export type MainStackParamList = {
   Profile: undefined;
   NutritionProfileSettings: undefined;
   Settings: undefined;
+  ChangePassword: undefined;
   Privacy: undefined;
   Login: undefined;
   CreateAccount: undefined;

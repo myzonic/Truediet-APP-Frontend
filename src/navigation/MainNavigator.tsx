@@ -17,7 +17,7 @@ import { DietitianScreen, RecipeDetailScreen, RecipesScreen, TelehealthScreen, V
 import { ExtendedScreen } from '../screens/extended/ExtendedScreens';
 import { BlogScreen, PodcastDetailScreen, PodcastScreen, RecordedClassesScreen, ResourceDetailScreen, ResourcesHubScreen, WebinarDetailScreen, WebinarsScreen } from '../screens/resources/ResourceScreens';
 import { AppointmentDetailScreen, CheckoutScreen, FreePremiumScreen, LegalScreen, NotificationsScreen, SupportScreen, WebinarConfirmationScreen } from '../screens/utility/UtilityScreens';
-import { MaureenProfileScreen, NutritionProfileSettingsScreen, PackageDetailScreen, PackagesScreen, PrivacyScreen, ProfileHubScreen, SavedContentScreen, SettingsScreen, SubscriptionScreen } from '../screens/profile/ProfileScreens';
+import { ChangePasswordScreen, MaureenProfileScreen, NutritionProfileSettingsScreen, PackageDetailScreen, PackagesScreen, PrivacyScreen, ProfileHubScreen, SavedContentScreen, SettingsScreen, SubscriptionScreen } from '../screens/profile/ProfileScreens';
 
 const Stack=createNativeStackNavigator<MainStackParamList>();
 
@@ -57,6 +57,7 @@ export default function MainNavigator(){
       <Stack.Screen name="Profile" component={ProfileHubScreen}/>
       <Stack.Screen name="NutritionProfileSettings" component={NutritionProfileSettingsScreen}/>
       <Stack.Screen name="Settings" component={SettingsScreen}/>
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen}/>
       <Stack.Screen name="Privacy" component={PrivacyScreen}/>
       <Stack.Screen name="Login" component={ExtendedScreen}/>
       <Stack.Screen name="CreateAccount" component={ExtendedScreen}/>
