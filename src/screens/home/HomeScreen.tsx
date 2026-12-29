@@ -26,7 +26,9 @@ export default function HomeScreen({ navigation }: any) {
   // The nutrition focus has to come from the saved profile so it is correct
   // on a returning session and on a different device. The onboarding answer
   // is only a local fallback for a signed-out or offline first run.
-  const [goal, setGoal] = useState<string>(data.goal || '');
+  // Never seed the authenticated home screen from another account's local
+  // onboarding state. The server profile is the source of truth.
+  const [goal, setGoal] = useState<string>('');
   const [focusLoading, setFocusLoading] = useState(false);
   const [insight, setInsight] = useState<Insight | null>(null);
   const [insightLoading, setInsightLoading] = useState(true);
@@ -42,12 +44,12 @@ export default function HomeScreen({ navigation }: any) {
           setGoal(saved);
           // Keep the local copy in step so the next cold start is instant.
           if (!data.goal) updateData({ goal: saved });
-        } else if (!data.goal) {
+        } else {
           setGoal('Understand nutrition better');
         }
       })
       .catch(() => {
-        if (active && !data.goal) setGoal('Understand nutrition better');
+        if (active) setGoal('Understand nutrition better');
       })
       .finally(() => {
         if (active) setFocusLoading(false);
@@ -92,7 +94,7 @@ export default function HomeScreen({ navigation }: any) {
           articleId: featured.article.id,
         });
       }
-    })();
+    })().finally(() => { if (active) setInsightLoading(false); });
     return () => {
       active = false;
     };

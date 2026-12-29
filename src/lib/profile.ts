@@ -18,19 +18,27 @@ export interface ProfileRecord {
 
 // A local copy keeps the assessment answers on the device so a failed write
 // to the server does not lose them.
-const PROFILE_KEY = 'truediet.profile.v1';
+const PROFILE_KEY_PREFIX = 'truediet.profile.v1';
 
-async function writeLocal(profile: ProfileRecord): Promise<void> {
+function profileKey(userId?: string | null): string | null {
+  return userId ? `${PROFILE_KEY_PREFIX}.${userId}` : null;
+}
+
+async function writeLocal(profile: ProfileRecord, userId?: string | null): Promise<void> {
+  const key = profileKey(userId || profile.userId);
+  if (!key) return;
   try {
-    await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    await AsyncStorage.setItem(key, JSON.stringify(profile));
   } catch {
     // storage unavailable - the server copy is still written
   }
 }
 
-export async function readLocalProfile(): Promise<ProfileRecord | null> {
+export async function readLocalProfile(userId?: string | null): Promise<ProfileRecord | null> {
+  const key = profileKey(userId);
+  if (!key) return null;
   try {
-    const raw = await AsyncStorage.getItem(PROFILE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as ProfileRecord) : null;
@@ -40,7 +48,7 @@ export async function readLocalProfile(): Promise<ProfileRecord | null> {
 }
 
 export async function saveProfile(data: OnboardingData): Promise<ProfileRecord | null> {
-  const res = await apiFetch<{ profile: ProfileRecord }>('/api/profile', {
+  const res = await apiFetch<{ user?: { id?: string }; profile: ProfileRecord }>('/api/profile', {
     method: 'POST',
     body: {
       goal: data.goal || undefined,
@@ -56,7 +64,7 @@ export async function saveProfile(data: OnboardingData): Promise<ProfileRecord |
 
   const profile = res?.profile ?? null;
   if (profile) {
-    await writeLocal(profile);
+    await writeLocal(profile, res?.user?.id);
   }
   return profile;
 }
@@ -66,7 +74,7 @@ export async function loadProfile(): Promise<{ user: any; profile: ProfileRecord
     method: 'GET',
   });
   if (res?.profile) {
-    await writeLocal(res.profile);
+    await writeLocal(res.profile, res?.user?.id);
   }
   return res;
 }

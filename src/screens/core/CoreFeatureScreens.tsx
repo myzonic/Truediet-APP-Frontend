@@ -375,7 +375,11 @@ const request=async()=>{
         <Text style={s.primaryText}>{booking?'Confirming Appointment…':'Confirm Appointment'}</Text>
       </Pressable>
 
-      <Pressable onPress={()=>navigation.navigate('AppointmentDetail',{slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,visitType})}>
+      <Pressable
+        disabled={!choice}
+        onPress={()=>navigation.navigate('AppointmentDetail',{slot:(slotOptions.find((option)=>option.key===choice)?.label)||choice,visitType})}
+        style={{opacity:choice?1:0.5}}
+      >
         <Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',marginTop:14,textAlign:'center'}]}>
           View appointment details →
         </Text>
