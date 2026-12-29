@@ -36,7 +36,7 @@ export type MainStackParamList = {
   Privacy: undefined;
   Login: undefined;
   CreateAccount: undefined;
-  ForgotPassword: undefined;
+  ForgotPassword: { email?: string } | undefined;
   ResetConfirmation: undefined;
   SearchScreen: undefined;
   Support: undefined;

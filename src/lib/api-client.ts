@@ -1,4 +1,4 @@
-import { getAccessToken } from './auth-client';
+import { getAccessToken, persistAccessToken } from './auth-client';
 
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_AUTH_URL ||
@@ -35,6 +35,10 @@ export async function apiFetch<T = any>(path: string, options: ApiOptions = {}):
       (data && (data.error || data.message)) || `Request failed with status ${response.status}`;
     throw new Error(message);
   }
+
+  // Password rotation and other authenticated endpoints may return a fresh
+  // session token. Persist it before the next request uses SecureStore.
+  if (data?.token) await persistAccessToken(data.token);
 
   return data as T;
 }

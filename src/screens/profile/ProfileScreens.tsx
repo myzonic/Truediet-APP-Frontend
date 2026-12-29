@@ -272,7 +272,7 @@ export function SettingsScreen({ navigation }: any) {
 }
 
 export function ChangePasswordScreen({ navigation }: any) {
-  const { user } = useAuth();
+  const { user, refetchSession } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -291,11 +291,12 @@ export function ChangePasswordScreen({ navigation }: any) {
     setBusy(true);
     try {
       await changePassword(currentPassword, newPassword);
+      await refetchSession();
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
       setMessage('Your password was changed successfully.');
     } catch (e: any) {
       const text = String(e?.message || 'Could not change your password.');
-      setError(text === 'no_password' ? 'This account does not have a password yet. Use the Forgot Password flow to set one.' : text);
+      setError(text === 'no_password' ? 'This account does not have a password yet. Set one securely by email.' : text);
     } finally { setBusy(false); }
   };
 
@@ -311,6 +312,7 @@ export function ChangePasswordScreen({ navigation }: any) {
       <TextInput value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry={!show} autoCapitalize="none" style={s.input} editable={!busy} />
       <Pressable onPress={() => setShow((v) => !v)} hitSlop={8}><Text style={s.packageLink}>{show ? 'Hide passwords' : 'Show passwords'}</Text></Pressable>
       {error ? <Text style={s.error}>{error}</Text> : null}
+      {error.includes('does not have a password') ? <Pressable onPress={() => navigation.navigate('ForgotPassword', { email: user?.email })}><Text style={s.packageLink}>Set a password by email →</Text></Pressable> : null}
       {message ? <Text style={s.saved}>{message}</Text> : null}
       <Pressable style={[s.cta, (busy || !user) && s.ctaDisabled]} disabled={busy || !user} onPress={save}>
         <Text style={s.ctaText}>{busy ? 'Saving…' : 'Save New Password'}</Text>
