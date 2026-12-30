@@ -30,12 +30,15 @@ export default function HomeScreen({ navigation }: any) {
   // onboarding state. The server profile is the source of truth.
   const [goal, setGoal] = useState<string>('');
   const [focusLoading, setFocusLoading] = useState(false);
+  const [focusError, setFocusError] = useState('');
   const [insight, setInsight] = useState<Insight | null>(null);
   const [insightLoading, setInsightLoading] = useState(true);
+  const [insightError, setInsightError] = useState('');
 
   useEffect(() => {
     let active = true;
     setFocusLoading(true);
+    setFocusError('');
     loadProfile()
       .then((res) => {
         if (!active) return;
@@ -49,7 +52,7 @@ export default function HomeScreen({ navigation }: any) {
         }
       })
       .catch(() => {
-        if (active) setGoal('Understand nutrition better');
+        if (active) { setGoal(''); setFocusError('Your nutrition focus could not be loaded.'); }
       })
       .finally(() => {
         if (active) setFocusLoading(false);
@@ -63,6 +66,7 @@ export default function HomeScreen({ navigation }: any) {
   // article when the API is unreachable.
   useEffect(() => {
     let active = true;
+    setInsightError('');
     (async () => {
       try {
         const topics = await loadTopics();
@@ -93,8 +97,11 @@ export default function HomeScreen({ navigation }: any) {
           readTime: featured.article.readTime,
           articleId: featured.article.id,
         });
+      } else {
+        setInsightError('Today’s insight is unavailable right now.');
       }
-    })().finally(() => { if (active) setInsightLoading(false); });
+    })().catch(() => { if (active) setInsightError('Today’s insight is unavailable right now.');
+    }).finally(() => { if (active) setInsightLoading(false); });
     return () => {
       active = false;
     };
@@ -142,8 +149,10 @@ export default function HomeScreen({ navigation }: any) {
           <Text style={s.eyebrow}>YOUR NUTRITION FOCUS</Text>
           {focusLoading && !goal ? (
             <ActivityIndicator color={colors.deepTeal} style={{ marginTop: 6 }} />
+          ) : focusError ? (
+            <View><Text style={s.error}>{focusError}</Text><Pressable onPress={() => navigation.replace('Home')}><Text style={s.retry}>Try again</Text></Pressable></View>
           ) : (
-            <Text style={s.focusTitle}>{goal || 'Understand nutrition better'}</Text>
+            <Text style={s.focusTitle}>{goal || 'Complete your profile to personalize this focus'}</Text>
           )}
           <Text style={s.copy}>
             Your recommendations are personalized around the goals and preferences you selected.
@@ -159,6 +168,8 @@ export default function HomeScreen({ navigation }: any) {
           <View style={[s.insight, s.insightLoading]}>
             <ActivityIndicator color={colors.deepTeal} />
           </View>
+        ) : insightError && !insight ? (
+          <View style={[s.insight, s.errorState]}><Text style={s.error}>{insightError}</Text><Pressable onPress={() => navigation.replace('Home')}><Text style={s.retry}>Try again</Text></Pressable></View>
         ) : (
           <Pressable
             style={s.insight}
@@ -174,8 +185,7 @@ export default function HomeScreen({ navigation }: any) {
               {insight?.title || 'Building a balanced plate'}
             </Text>
             <Text style={s.copy}>
-              {insight?.summary ||
-                'Learn how foods work together to support energy and wellbeing.'}
+              {insight?.summary || 'Educational insight unavailable.'}
             </Text>
             <View style={s.read}>
               <Text style={s.meta}>{insight?.readTime || '5 min'} read</Text>
@@ -216,4 +226,4 @@ function Header({ title, action, onPress }: { title: string; action?: string; on
   );
 }
 
-const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' }, content: { width: '100%', maxWidth:CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 36, backgroundColor: colors.background }, header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }, logo: { width: 92, height: 36, marginBottom: 6 }, greeting: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text }, bell: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }, focus: { backgroundColor: colors.softGreen, borderRadius: 24, padding: 22, marginBottom: 28 }, eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.green, marginBottom: 8 }, focusTitle: { fontFamily: 'Roboto', fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 8 }, copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary }, inline: { flexDirection: 'row', alignItems: 'center', marginTop: 16 }, inlineText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal }, sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, marginBottom: 14 }, section: { fontFamily: 'Roboto', fontSize: 20, fontWeight: '700', color: colors.text }, insight: { backgroundColor: colors.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.border }, insightLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 160 }, articleIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }, insightTitle: { fontFamily: 'Roboto', fontSize: 20, lineHeight: 27, fontWeight: '700', color: colors.text, marginBottom: 9 }, read: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 }, meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.muted }, grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, tool: { width: '48%', minHeight: 134, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 16, marginBottom: 12 }, toolIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.softBlue, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }, toolTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text }, toolSub: { fontFamily: 'Roboto', fontSize: 11, color: colors.textSecondary, marginTop: 3 }, allTools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 52, marginTop: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }, allToolsText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.deepTeal } });
+const s = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.softBlue, alignItems: 'center' }, content: { width: '100%', maxWidth:CONTENT_MAX_WIDTH, padding: 24, paddingBottom: 36, backgroundColor: colors.background }, header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }, logo: { width: 92, height: 36, marginBottom: 6 }, greeting: { fontFamily: 'Roboto', fontSize: 28, fontWeight: '700', color: colors.text }, bell: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }, focus: { backgroundColor: colors.softGreen, borderRadius: 24, padding: 22, marginBottom: 28 }, eyebrow: { fontFamily: 'Roboto', fontSize: 10, fontWeight: '700', letterSpacing: 1.1, color: colors.green, marginBottom: 8 }, focusTitle: { fontFamily: 'Roboto', fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 8 }, copy: { fontFamily: 'Roboto', fontSize: 14, lineHeight: 21, color: colors.textSecondary }, inline: { flexDirection: 'row', alignItems: 'center', marginTop: 16 }, inlineText: { fontFamily: 'Roboto', fontSize: 13, fontWeight: '700', color: colors.deepTeal }, sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, marginBottom: 14 }, section: { fontFamily: 'Roboto', fontSize: 20, fontWeight: '700', color: colors.text }, insight: { backgroundColor: colors.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.border }, insightLoading: { alignItems: 'center', justifyContent: 'center', minHeight: 160 }, errorState: { alignItems: 'center', minHeight: 120, justifyContent: 'center' }, error: { color: colors.red, fontSize: 13, lineHeight: 19 }, retry: { color: colors.deepTeal, fontWeight: '700', marginTop: 10 }, articleIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: colors.softGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }, insightTitle: { fontFamily: 'Roboto', fontSize: 20, lineHeight: 27, fontWeight: '700', color: colors.text, marginBottom: 9 }, read: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 }, meta: { fontFamily: 'Roboto', fontSize: 12, color: colors.muted }, grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, tool: { width: '48%', minHeight: 134, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 16, marginBottom: 12 }, toolIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.softBlue, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }, toolTitle: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.text }, toolSub: { fontFamily: 'Roboto', fontSize: 11, color: colors.textSecondary, marginTop: 3 }, allTools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 52, marginTop: 4, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }, allToolsText: { fontFamily: 'Roboto', fontSize: 14, fontWeight: '700', color: colors.deepTeal } });
