@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authClient } from '../lib/auth-client';
 import { ensurePushRegistered } from '../lib/notifications';
 
@@ -64,9 +65,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const signOutUser = async () => {
+    const signedOutUserId = user?.id;
     try {
       await (authClient as any).signOut({});
     } finally {
+      if (signedOutUserId) await AsyncStorage.removeItem(`truediet.onboarding.v1.${signedOutUserId}`).catch(() => undefined);
       setUser(null);
       setSession(null);
     }

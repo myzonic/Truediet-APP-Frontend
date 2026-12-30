@@ -12,6 +12,7 @@ import { saveContent } from '../../lib/content';
 import { isSpeechSupported, prepareSpeech, startSpeechRecording, stopSpeechAndTranscribe, cancelSpeech } from '../../lib/speech';
 import { createCalBooking, getCalAvailableSlots, getCalConfig, type CalBookingResult, type CalConfig } from '../../lib/cal';
 import { cancelAppointment, loadAppointment, saveAppointment } from '../../lib/appointments';
+import { useAuth } from '../../context/AuthContext';
 
 
 function Shell({children,navigation}:{children:React.ReactNode;navigation:any}){return <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"><Pressable style={s.back} onPress={()=>navigation.goBack()}><ArrowLeft size={22} color={colors.text}/></Pressable>{children}</ScrollView></SafeAreaView>}
@@ -122,6 +123,7 @@ export function VoiceFoodLogScreen({navigation}:any){
 }
 export function DietitianScreen({navigation}:any){const [message,setMessage]=useState('');const [sent,setSent]=useState(false);const [sending,setSending]=useState(false);const [error,setError]=useState('');const submit=async()=>{const body=message.trim();if(!body||sending)return;setSending(true);setError('');try{await sendMessage(body);setSent(true);setMessage('');}catch(e:any){setError(e?.message||'Could not send your message. Please try again.');}finally{setSending(false);}};return <Shell navigation={navigation}><Text style={s.eyebrow}>ASK THE DIETITIAN</Text><Text style={s.title}>Guidance with context.</Text><Text style={s.copy}>Send a non-urgent nutrition education question to your Registered Dietitian.</Text><View style={s.secure}><ShieldCheck size={22} color={colors.green}/><View><Text style={s.cardTitle}>Secure messaging</Text><Text style={s.desc}>For education and support—not urgent or emergency care.</Text></View></View><Text style={s.label}>Your question</Text><TextInput value={message} onChangeText={(value)=>{setMessage(value);if(sent)setSent(false);}} multiline placeholder="What would you like to understand?" placeholderTextColor={colors.muted} style={s.textArea}/>{sent&&<Text style={s.sent}>Message saved for secure delivery.</Text>}{error?<Text style={[s.desc,{color:'#B91C1C',marginTop:10}]}>{error}</Text>:null}<Pressable style={[s.primary,(!message.trim()||sending)&&s.disabled]} disabled={!message.trim()||sending} onPress={submit}><Send size={18} color="#fff"/><Text style={s.primaryText}>{sending?'Sending…':'Send Secure Message'}</Text></Pressable><Pressable onPress={()=>navigation.navigate('MessageDetail')} hitSlop={8}><Text style={[s.desc,{color:colors.deepTeal,fontWeight:'700',marginTop:14,textAlign:'center'}]}>View my conversation →</Text></Pressable></Shell>}
 export function TelehealthScreen({navigation}:any){
+  const { user } = useAuth();
   const [visitType, setVisitType] = useState<'video'|'phone'>('video');
   const [calConfig, setCalConfig] = useState<CalConfig|null>(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -212,10 +214,9 @@ const request=async()=>{
 
     const selected=slotOptions.find((option)=>option.key===choice);
     const start=selected?.iso||new Date(Date.now()+86400000).toISOString();
-    let bookingNotice='';
-
     try{
-      // 1. Reserve the calendar slot first, so the video room can be named after it.
+      // Reserve the calendar slot first. A local appointment is never created
+      // when the provider rejects or cannot confirm the booking.
       let calBooking:CalBookingResult|null=null;
       if(calConfig?.configured){
         try{
@@ -228,8 +229,12 @@ const request=async()=>{
             notes:`${visitType==='phone'?'Phone consultation':'HD Video consultation'} via True Diet Telehealth.`,
           });
         }catch(e:any){
-          bookingNotice=e?.message||'Unable to schedule via live calendar. Your request has been logged offline.';
+          Alert.alert('Could not book consultation',e?.message||'The selected time could not be confirmed. Please try again.');
+          return;
         }
+      } else {
+        Alert.alert('Scheduling unavailable','Live scheduling is not configured right now. Please try again later.');
+        return;
       }
 
       const appointment={
@@ -245,14 +250,11 @@ const request=async()=>{
       // device the member signs in from.
       // Captured before saving: once the new row exists, loadAppointment would
       // return it instead of the visit being replaced.
-      const previous=await loadAppointment().catch(()=>null);
-      await saveAppointment(appointment);
+      const previous=await loadAppointment(user?.id).catch(()=>null);
+      await saveAppointment(appointment,user?.id);
       if(previous?.id){await cancelAppointment(previous.id).catch(()=>undefined);}
       navigation.navigate('AppointmentDetail', appointment);
 
-      if(bookingNotice){
-        Alert.alert('Booking Notice',bookingNotice);
-      }
     }catch(e:any){
       Alert.alert('Booking Notice',e?.message||'Unable to complete the booking. Please try again.');
     }finally{

@@ -1,5 +1,6 @@
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from './AuthContext';
 
 export type OnboardingData = {
   goal: string;
@@ -24,6 +25,7 @@ const initialState: OnboardingData = {
 // The answers are kept on the device as well as in the database, so a user
 // who leaves mid-assessment does not lose everything when the app restarts.
 const ONBOARDING_KEY = 'truediet.onboarding.v1';
+const accountKey = (userId: string) => `${ONBOARDING_KEY}.${userId}`;
 
 type OnboardingContextValue = {
   data: OnboardingData;
@@ -34,9 +36,9 @@ type OnboardingContextValue = {
 
 const Context = createContext<OnboardingContextValue | undefined>(undefined);
 
-async function readStored(): Promise<OnboardingData | null> {
+async function readStored(key = ONBOARDING_KEY): Promise<OnboardingData | null> {
   try {
-    const raw = await AsyncStorage.getItem(ONBOARDING_KEY);
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
@@ -57,12 +59,18 @@ async function readStored(): Promise<OnboardingData | null> {
 }
 
 export function OnboardingProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [data, setData] = useState<OnboardingData>(initialState);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let active = true;
-    readStored().then((stored) => {
+    // Guest assessment progress remains available to finish onboarding. Once
+    // authenticated, only the account-scoped copy is eligible for display.
+    const key = user?.id ? accountKey(user.id) : ONBOARDING_KEY;
+    setData(initialState);
+    setHydrated(false);
+    readStored(key).then((stored) => {
       if (!active) return;
       if (stored) setData(stored);
       setHydrated(true);
@@ -70,19 +78,21 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
 
   const updateData = (v: Partial<OnboardingData>) => {
     setData((current) => {
       const next = { ...current, ...v };
-      AsyncStorage.setItem(ONBOARDING_KEY, JSON.stringify(next)).catch(() => undefined);
+      const key = user?.id ? accountKey(user.id) : ONBOARDING_KEY;
+      AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => undefined);
       return next;
     });
   };
 
   const resetOnboarding = () => {
     setData(initialState);
-    AsyncStorage.removeItem(ONBOARDING_KEY).catch(() => undefined);
+    const key = user?.id ? accountKey(user.id) : ONBOARDING_KEY;
+    AsyncStorage.removeItem(key).catch(() => undefined);
   };
 
   return (
@@ -91,6 +101,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     </Context.Provider>
   );
 }
+
 
 export function useOnboarding() {
   const value = useContext(Context);

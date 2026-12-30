@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiFetch } from './api-client';
 
 const STORAGE_KEY = 'truediet.activeAppointment';
+const storageKey = (userId?: string | null) => userId ? `${STORAGE_KEY}.${userId}` : null;
 
 export interface StoredAppointment {
   id?: string;
@@ -24,7 +25,7 @@ export interface AppointmentInput {
   isoStart?: string;
 }
 
-export async function saveAppointment(input: AppointmentInput): Promise<StoredAppointment> {
+export async function saveAppointment(input: AppointmentInput, userId?: string | null): Promise<StoredAppointment> {
   // The appointment is stored on the server so it is available on any device
   // the member signs in from.
   const res = await apiFetch<{ appointment: any }>('/api/appointments', {
@@ -45,7 +46,8 @@ export async function saveAppointment(input: AppointmentInput): Promise<StoredAp
     savedAt: new Date().toISOString(),
   };
 
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(appointment));
+  const key = storageKey(userId);
+  if (key) await AsyncStorage.setItem(key, JSON.stringify(appointment));
   return appointment;
 }
 
@@ -58,7 +60,7 @@ export async function cancelAppointment(id: string): Promise<void> {
   });
 }
 
-export async function loadAppointment(): Promise<StoredAppointment | null> {
+export async function loadAppointment(userId?: string | null): Promise<StoredAppointment | null> {
   try {
     const res = await apiFetch<{ appointment: any }>('/api/appointments/current', { method: 'GET' });
     if (res?.appointment) {
@@ -73,15 +75,18 @@ export async function loadAppointment(): Promise<StoredAppointment | null> {
         status: res.appointment.status,
         savedAt: new Date().toISOString(),
       };
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(appointment));
+      const key = storageKey(userId);
+      if (key) await AsyncStorage.setItem(key, JSON.stringify(appointment));
       return appointment;
     }
   } catch {
     // fall through to the local copy
   }
 
+  const key = storageKey(userId);
+  if (!key) return null;
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredAppointment;
     return parsed && typeof parsed.slot === 'string' ? parsed : null;
@@ -105,6 +110,7 @@ export async function listAppointments(): Promise<StoredAppointment[]> {
   }));
 }
 
-export async function clearAppointment(): Promise<void> {
-  await AsyncStorage.removeItem(STORAGE_KEY);
+export async function clearAppointment(userId?: string | null): Promise<void> {
+  const key = storageKey(userId);
+  if (key) await AsyncStorage.removeItem(key);
 }

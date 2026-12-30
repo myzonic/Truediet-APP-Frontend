@@ -14,7 +14,8 @@ export default function ProgressPatternsScreen({navigation}:any){
   const [weights,setWeights]=useState<WeightEntry[]>([]);
   const [weightInput,setWeightInput]=useState('');
   const [savingWeight,setSavingWeight]=useState(false);
-  useFocusEffect(useCallback(()=>{let active=true;(async()=>{try{const [p,c,w]=await Promise.all([loadProgress(),loadCheckins(),loadWeights()]);if(active){setProgress(p);setCheckins(c);setWeights(w);}}catch{}})();return()=>{active=false};},[]));
+  const load=useCallback(()=>{let active=true;(async()=>{const results=await Promise.allSettled([loadProgress(),loadCheckins(),loadWeights()]);if(!active)return;const failed:string[]=[];if(results[0].status==='fulfilled')setProgress(results[0].value);else failed.push('progress');if(results[1].status==='fulfilled')setCheckins(results[1].value);else failed.push('check-ins');if(results[2].status==='fulfilled')setWeights(results[2].value);else failed.push('weight entries');if(failed.length)Alert.alert('Some data could not be loaded',`${failed.join(', ')} unavailable.`,[{text:'Retry',onPress:load},{text:'Continue',style:'cancel'}]);})();return()=>{active=false};},[]);
+  useFocusEffect(load);
   const logWeight=async()=>{
     const value=weightInput.trim();
     if(!value||savingWeight)return;

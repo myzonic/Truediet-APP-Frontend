@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors';
 import { startCheckout } from '../../lib/subscription';
 import { cancelAppointment, clearAppointment, listAppointments, loadAppointment } from '../../lib/appointments';
 import { disablePushNotifications, enablePushNotifications, isPushSupported, readStoredPushToken } from '../../lib/notifications';
+import { useAuth } from '../../context/AuthContext';
 
 const Shell=({navigation,children}:{navigation:any;children:React.ReactNode})=><SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}><Pressable style={s.back} onPress={()=>navigation.goBack()}><ArrowLeft size={22} color={colors.text}/></Pressable>{children}</ScrollView></SafeAreaView>;
 
@@ -86,13 +87,14 @@ export function WebinarConfirmationScreen({navigation,route}:any){
 }
 
 export function AppointmentDetailScreen({navigation,route}:any){
+  const { user } = useAuth();
   const params=route.params||{};
   const [stored,setStored]=useState<any>(null);
   const [history,setHistory]=useState<any[]>([]);
   const [busy,setBusy]=useState(false);
   const refresh=async()=>{
     try{
-      const [current,list]=await Promise.all([loadAppointment(),listAppointments()]);
+      const [current,list]=await Promise.all([loadAppointment(user?.id),listAppointments()]);
       setStored(current);
       setHistory((list||[]).filter((a:any)=>a.id&&a.id!==current?.id));
     }catch{}
@@ -107,7 +109,7 @@ export function AppointmentDetailScreen({navigation,route}:any){
         setBusy(true);
         try{
           await cancelAppointment(id);
-          await clearAppointment();
+          await clearAppointment(user?.id);
           await refresh();
           Alert.alert('Visit cancelled','Your appointment has been cancelled.');
         }catch(e:any){
