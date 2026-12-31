@@ -17,7 +17,7 @@ export interface MessageThread {
   createdAt: string;
 }
 
-const MESSAGES_KEY = 'truediet.messages.v1';
+const MESSAGES_KEY_PREFIX = 'truediet.messages.v1.';
 const LOCAL_THREAD_ID = 'local-thread';
 
 function isOfflineError(error: unknown): boolean {
@@ -28,9 +28,16 @@ function isOfflineError(error: unknown): boolean {
   );
 }
 
-async function readLocal(): Promise<DietitianMessage[]> {
+function messagesKey(userId?: string | null): string | null {
+  const normalized = typeof userId === 'string' ? userId.trim() : '';
+  return normalized ? `${MESSAGES_KEY_PREFIX}${normalized}` : null;
+}
+
+async function readLocal(userId?: string | null): Promise<DietitianMessage[]> {
+  const key = messagesKey(userId);
+  if (!key) return [];
   try {
-    const raw = await AsyncStorage.getItem(MESSAGES_KEY);
+    const raw = await AsyncStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -38,9 +45,11 @@ async function readLocal(): Promise<DietitianMessage[]> {
   }
 }
 
-async function writeLocal(items: DietitianMessage[]): Promise<void> {
+async function writeLocal(items: DietitianMessage[], userId?: string | null): Promise<void> {
+  const key = messagesKey(userId);
+  if (!key) return;
   try {
-    await AsyncStorage.setItem(MESSAGES_KEY, JSON.stringify(items));
+    await AsyncStorage.setItem(key, JSON.stringify(items));
   } catch {
     // storage unavailable (private mode / quota)
   }
@@ -57,7 +66,7 @@ function localThread(messages: DietitianMessage[]): MessageThread {
   };
 }
 
-export async function sendMessage(body: string, threadId?: string): Promise<DietitianMessage> {
+export async function sendMessage(body: string, threadId?: string, userId?: string | null): Promise<DietitianMessage> {
   try {
     const res = await apiFetch<{ message: DietitianMessage }>('/api/messages', {
       method: 'POST',
@@ -73,30 +82,33 @@ export async function sendMessage(body: string, threadId?: string): Promise<Diet
       body,
       createdAt: new Date().toISOString(),
     };
-    const items = await readLocal();
+    if (!messagesKey(userId)) throw error;
+    const items = await readLocal(userId);
     items.unshift(message);
-    await writeLocal(items);
+    await writeLocal(items, userId);
     return message;
   }
 }
 
-export async function loadThreads(): Promise<MessageThread[]> {
+export async function loadThreads(userId?: string | null): Promise<MessageThread[]> {
   try {
     const res = await apiFetch<{ threads: MessageThread[] }>('/api/messages/threads', { method: 'GET' });
     return res?.threads ?? [];
   } catch (error) {
     if (!isOfflineError(error)) throw error;
-    const items = await readLocal();
+    if (!messagesKey(userId)) throw error;
+    const items = await readLocal(userId);
     return items.length ? [localThread(items)] : [];
   }
 }
 
-export async function loadThread(id: string): Promise<{ thread: MessageThread; messages: DietitianMessage[] }> {
+export async function loadThread(id: string, userId?: string | null): Promise<{ thread: MessageThread; messages: DietitianMessage[] }> {
   try {
     return await apiFetch(`/api/messages/threads/${id}`, { method: 'GET' });
   } catch (error) {
     if (!isOfflineError(error)) throw error;
-    const items = await readLocal();
+    if (!messagesKey(userId)) throw error;
+    const items = await readLocal(userId);
     const messages = items.filter((m) => m.threadId === id || id === LOCAL_THREAD_ID).slice().reverse();
     return { thread: localThread(items), messages };
   }
