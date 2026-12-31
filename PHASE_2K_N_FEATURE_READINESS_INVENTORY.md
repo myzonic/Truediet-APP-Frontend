@@ -33,3 +33,9 @@ This inventory is a source and isolated-QA review of the Phase 2K-M revision. It
 | Support | `SupportScreen` | no verified support service endpoint | BLOCKED BY OWNER INPUT | Destination and operating process require owner approval; no fake destination added. |
 | Admin functionality | no admin navigation/source found | no admin route/service found | NOT IMPLEMENTED | Out of the current user-facing implementation; requires a separate approved scope. |
 | Backups/disaster recovery | no frontend surface | no R2 backup implementation in inspected backend | BLOCKED BY OWNER INPUT | Cloudflare R2 `truediet/production`/180-day context is a requirement to verify operationally, not source evidence. |
+
+## N regression evidence
+
+- Backend: 98 unit/security tests and 8 migration/recovery tests passed; TypeScript passed.
+- Frontend: 5 Jest suites/10 tests and TypeScript passed in the isolated dependency checkout; 8 N source-level Node tests passed on this branch.
+- The 40-check API harness was **NOT RUN** in N because disposable embedded PostgreSQL failed to initialize in the Windows sandbox before requests. The Phase 2K-L 40/40 result remains historical only.
